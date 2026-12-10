@@ -1,0 +1,16 @@
+apiVersion: 1
+
+datasources:
+  - name: clang-tidy metrics
+    uid: metrics-csv
+    type: yesoreyeram-infinity-datasource
+    isDefault: true
+    editable: false
+    # Queries use paths relative to this base URL (data/*.csv of this repo).
+    url: $METRICS_DATA_URL
+    jsonData:
+      auth_method: $METRICS_AUTH_METHOD
+      allowedHosts:
+        - $METRICS_DATA_HOST
+    secureJsonData:
+      bearerToken: $METRICS_GITHUB_TOKEN
