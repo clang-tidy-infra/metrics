@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools==84.2.1", "wheel==0.48.0"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "clang-tidy-metrics"
 version = "0.1.0"
@@ -10,7 +14,7 @@ authors = [
 # The collection scripts use only the standard library, git and gh.
 dependencies = []
 
-[dependency-groups]
+[project.optional-dependencies]
 dev = [
     "black==26.10.1",
     "shellcheck-py==0.11.0.1",
@@ -20,6 +24,9 @@ dev = [
     "mypy==2.4.1",
     "zizmor==1.30.1",
 ]
+
+[tool.setuptools]
+packages = ["collect", "report"]
 
 [tool.black]
 line-length = 88
