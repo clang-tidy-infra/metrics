@@ -1,0 +1,66 @@
+name: Update Metrics
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-metrics
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Blobless clone of the whole history, blobs only for clang-tidy paths.
+      - name: Update llvm-project to latest main
+        run: scripts/setup_llvm.sh --latest
+
+      - name: Collect git metrics
+        run: python3 -m collect.git_metrics
+
+      - name: Fetch pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m collect.fetch_prs
+
+      - name: Compute pull request metrics
+        run: python3 -m collect.pr_metrics
+
+      - name: Build report
+        run: python3 -m report.build
+
+      - name: Upload report and raw data
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: metrics
+          path: |
+            report/report.html
+            data/
+
+      - name: Commit and push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add llvm-project data
+          if git diff --cached --quiet; then
+            echo "No changes."
+            exit 0
+          fi
+          git commit -m "chore: update metrics for llvm-project $(git -C llvm-project rev-parse --short=12 HEAD)"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git pull --rebase
+          git push
