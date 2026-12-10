@@ -1,6 +1,6 @@
 """Review-load metrics for clang-tidy PRs, written to data/prs/.
 
-Input: data/raw/prs.json from collect.fetch_prs.
+Input: data/cache/prs.jsonl from collect.fetch_prs.
 
 Definitions:
   reviewer        - a human, not the PR author, who submitted >=1 review
@@ -18,7 +18,7 @@ import datetime as dt
 import json
 import statistics
 
-from collect.common import PRS_DATA, RAW_DATA, write_csv
+from collect.common import CACHE_DATA, PRS_DATA, write_csv
 
 BOTS = {
     "llvmbot",
@@ -256,12 +256,12 @@ def reviewer_table(prs):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--prs", default=f"{RAW_DATA}/prs.json")
+    ap.add_argument("--prs", default=f"{CACHE_DATA}/prs.jsonl")
     args = ap.parse_args()
     out = PRS_DATA
     now = dt.datetime.now(dt.timezone.utc)
     with open(args.prs) as f:
-        prs = [enrich(p, now) for p in json.load(f)]
+        prs = [enrich(json.loads(line), now) for line in f if line.strip()]
     write_csv(
         f"{out}/yearly.csv",
         bucket_rows(prs, lambda d: f"{d.year}", lambda d: f"{d.year}-01-01", now),

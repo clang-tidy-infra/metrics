@@ -9,6 +9,7 @@ LLVM_DIR = os.path.join(ROOT, "llvm-project")
 DATA_DIR = os.path.join(ROOT, "data")
 GIT_DATA = os.path.join(DATA_DIR, "git")  # from llvm-project history
 PRS_DATA = os.path.join(DATA_DIR, "prs")  # from the GitHub API
+CACHE_DATA = os.path.join(DATA_DIR, "cache")  # raw API responses, committed
 RAW_DATA = os.path.join(DATA_DIR, "raw")  # intermediate files, not committed
 
 

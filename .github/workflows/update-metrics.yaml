@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '0 4 * * *'
   workflow_dispatch:
+    inputs:
+      full:
+        description: Re-fetch all pull requests instead of only the updated ones
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -23,17 +28,33 @@ jobs:
         with:
           persist-credentials: false
 
-      # Blobless clone of the whole history, blobs only for clang-tidy paths.
+      # Blobless clone of the whole history with blobs only for clang-tidy
+      # paths (~1 GB). Restored from the previous run when the cache is still
+      # there, so that only new commits are fetched.
+      - name: Restore llvm-project clone
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: llvm-project
+          key: llvm-project-${{ github.run_id }}
+          restore-keys: llvm-project-
+
       - name: Update llvm-project to latest main
         run: scripts/setup_llvm.sh --latest
 
       - name: Collect git metrics
         run: python3 -m collect.git_metrics
 
+      # Only PRs updated since data/cache/prs.jsonl, unless asked for all.
       - name: Fetch pull requests
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -m collect.fetch_prs
+          FULL: ${{ inputs.full }}
+        run: |
+          if [[ $FULL == true ]]; then
+            python3 -m collect.fetch_prs --full
+          else
+            python3 -m collect.fetch_prs
+          fi
 
       - name: Compute pull request metrics
         run: python3 -m collect.pr_metrics
@@ -41,7 +62,7 @@ jobs:
       - name: Build report
         run: python3 -m report.build
 
-      - name: Upload report and raw data
+      - name: Upload report and data
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: metrics

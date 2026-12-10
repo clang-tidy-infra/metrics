@@ -6,9 +6,12 @@ The PR set is the union of:
   * PR numbers of commits that touched clang-tidy code, written by
     collect.git_metrics to data/raw/pr_numbers.txt.
 
-Output: data/raw/prs.json (list of raw PR objects).
+The raw PRs are cached in data/cache/prs.jsonl (one PR per line, committed).
+By default only PRs updated since the cache was written are fetched: search
+results come newest-updated first and paging stops at the first PR that the
+cache already has in the same state. --full rebuilds the cache from scratch.
 
-Usage: python3 -m collect.fetch_prs
+Usage: python3 -m collect.fetch_prs [--full]
 """
 
 import argparse
@@ -20,11 +23,12 @@ import subprocess
 import sys
 import time
 
-from collect.common import RAW_DATA
+from collect.common import CACHE_DATA, RAW_DATA
 
 REPO = "llvm/llvm-project"
+FIRST_PR_DATE = "2023-09-01"  # GitHub pull requests replaced Phabricator
 PR_FIELDS = """
-  number title url createdAt closedAt mergedAt state isDraft
+  number title url createdAt updatedAt closedAt mergedAt state isDraft
   author { login } authorAssociation
   additions deletions changedFiles
   mergedBy { login }
@@ -47,6 +51,14 @@ query($q: String!, $cursor: String, $first: Int!) {
 }
 """
 )
+
+# Search queries for the PR set; the title query is filtered by is_title_match.
+LABEL_QUERY = f"repo:{REPO} is:pr label:clang-tidy"
+TITLE_QUERY = f"repo:{REPO} is:pr clang-tidy in:title -label:clang-tidy"
+
+
+def is_title_match(pr):
+    return re.search(r"\[clang-tidy", pr["title"], re.IGNORECASE) is not None
 
 
 def gh_graphql(query, attempts=5, **variables):
@@ -71,7 +83,9 @@ def month_ranges(start, end):
         cur = nxt
 
 
-def search_all(q):
+def search(q, stop=None):
+    """All results of a search query, or the results before the first one for
+    which stop(pr) is true."""
     out, cursor, first = [], None, 50
     while True:
         try:
@@ -83,7 +97,12 @@ def search_all(q):
                 raise
             first = max(5, first // 2)  # big pages time out with 502
             continue
-        out += [n for n in d["search"]["nodes"] if n]
+        for pr in d["search"]["nodes"]:
+            if not pr:
+                continue
+            if stop and stop(pr):
+                return out
+            out.append(pr)
         if d["search"]["issueCount"] > 1000:
             sys.stderr.write(f"WARNING: >1000 results for {q!r}, truncated\n")
         if not d["search"]["pageInfo"]["hasNextPage"]:
@@ -108,36 +127,76 @@ def fetch_by_numbers(numbers):
     return out
 
 
+def fetch_all(until):
+    """Every PR since FIRST_PR_DATE. Searches return at most 1000 results, so
+    query one creation month at a time."""
+    prs = {}
+    for lo, hi in month_ranges(dt.date.fromisoformat(FIRST_PR_DATE), until):
+        rng = f"created:{lo}..{hi}"
+        for pr in search(f"{LABEL_QUERY} {rng}"):
+            prs[pr["number"]] = pr
+        for pr in search(f"{TITLE_QUERY} {rng}"):
+            if is_title_match(pr):
+                prs[pr["number"]] = pr
+        sys.stderr.write(f"{lo:%Y-%m}: {len(prs)} PRs so far\n")
+    return prs
+
+
+def fetch_updated(cache):
+    """PRs that changed since they were cached, newest-updated first."""
+
+    def unchanged(pr):
+        old = cache.get(pr["number"])
+        return old is not None and old["updatedAt"] >= pr["updatedAt"]
+
+    updated = {}
+    since = f"created:>={FIRST_PR_DATE} sort:updated-desc"
+    for pr in search(f"{LABEL_QUERY} {since}", stop=unchanged):
+        updated[pr["number"]] = pr
+    for pr in search(f"{TITLE_QUERY} {since}", stop=unchanged):
+        if is_title_match(pr):
+            updated[pr["number"]] = pr
+    return updated
+
+
+def load_cache(path):
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        return {pr["number"]: pr for pr in map(json.loads, f) if pr}
+
+
+def save_cache(path, prs):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.writelines(
+            json.dumps(prs[n], sort_keys=True, ensure_ascii=False) + "\n"
+            for n in sorted(prs)
+        )
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--since", default="2023-09-01")
-    ap.add_argument(
-        "--until", default=dt.datetime.now(dt.timezone.utc).date().isoformat()
-    )
+    ap.add_argument("--full", action="store_true", help="ignore the cache")
+    ap.add_argument("--cache", default=f"{CACHE_DATA}/prs.jsonl")
     ap.add_argument(
         "--extra-numbers",
         default=f"{RAW_DATA}/pr_numbers.txt",
         help="file with one PR number per line; ignored if missing",
     )
-    ap.add_argument("--out", default=f"{RAW_DATA}/prs.json")
     args = ap.parse_args()
 
-    since = dt.date.fromisoformat(args.since)
-    until = dt.date.fromisoformat(args.until)
-    prs = {}
-    for lo, hi in month_ranges(since, until):
-        rng = f"created:{lo}..{hi}"
-        for q in (
-            f"repo:{REPO} is:pr label:clang-tidy {rng}",
-            f"repo:{REPO} is:pr clang-tidy in:title -label:clang-tidy {rng}",
-        ):
-            for pr in search_all(q):
-                if "label:clang-tidy" not in q and not re.search(
-                    r"\[clang-tidy", pr["title"], re.IGNORECASE
-                ):
-                    continue
-                prs[pr["number"]] = pr
-        sys.stderr.write(f"{lo:%Y-%m}: {len(prs)} PRs so far\n")
+    cache = {} if args.full else load_cache(args.cache)
+    if cache:
+        updated = fetch_updated(cache)
+        new = sum(1 for n in updated if n not in cache)
+        sys.stderr.write(
+            f"{len(updated)} PRs changed since the cache ({new} new), "
+            f"{len(cache)} cached\n"
+        )
+        prs = {**cache, **updated}
+    else:
+        prs = fetch_all(dt.datetime.now(dt.timezone.utc).date())
 
     if os.path.exists(args.extra_numbers):
         with open(args.extra_numbers) as f:
@@ -147,10 +206,8 @@ def main():
             pr["_source"] = "git"
             prs[pr["number"]] = pr
 
-    os.makedirs(os.path.dirname(args.out), exist_ok=True)
-    with open(args.out, "w") as f:
-        json.dump(sorted(prs.values(), key=lambda p: p["number"]), f)
-    sys.stderr.write(f"wrote {len(prs)} PRs to {args.out}\n")
+    save_cache(args.cache, prs)
+    sys.stderr.write(f"wrote {len(prs)} PRs to {os.path.relpath(args.cache)}\n")
 
 
 if __name__ == "__main__":

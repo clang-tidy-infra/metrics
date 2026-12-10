@@ -12,9 +12,10 @@ workflow refreshes the data every day; a Grafana dashboard shows it.
 ├── collect/                 # Data collection (python3 -m collect.<module>)
 │   ├── common.py            #   Paths and CSV helper
 │   ├── git_metrics.py       #   LOC, commits, authors from llvm-project history
-│   ├── fetch_prs.py         #   clang-tidy PRs from the GitHub GraphQL API
+│   ├── fetch_prs.py         #   clang-tidy PRs from the GitHub GraphQL API (incremental)
 │   └── pr_metrics.py        #   Review load from the fetched PRs
 ├── data/
+│   ├── cache/prs.jsonl      # Raw PRs from the GitHub API, one per line (committed)
 │   ├── git/                 # From git history (committed daily)
 │   ├── prs/                 # From GitHub PRs (committed daily)
 │   └── raw/                 # Intermediate files (not committed)
@@ -51,6 +52,13 @@ make update                # or: make update-latest
 
 The daily workflow does `make update-latest` and commits the submodule and
 `data/` together.
+
+Pull requests are fetched incrementally. `data/cache/prs.jsonl` keeps the raw
+API response for every PR; each run searches PRs newest-updated first and stops
+at the first one the cache already has in the same state, so a daily run asks
+GitHub for a few dozen PRs instead of all of them. To rebuild the cache from
+scratch, run `python3 -m collect.fetch_prs --full`, or start the workflow
+manually with "Re-fetch all pull requests" checked.
 
 | File | Content |
 |---|---|
