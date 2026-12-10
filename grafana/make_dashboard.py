@@ -2,24 +2,43 @@
 """Generate dashboards/clang-tidy-metrics.json.
 
 Every panel reads one CSV from data/ through the Infinity datasource (uid
-metrics-csv), with paths relative to the datasource base URL.
+metrics-csv), with paths relative to the datasource base URL. A series is
+either a CSV column or an Infinity computed-column expression over CSV columns
+(e.g. "pr_authors - new_pr_authors").
 """
 
 import json
 import os
+import re
 
 DS = {"type": "yesoreyeram-infinity-datasource", "uid": "metrics-csv"}
 BLUE, ORANGE, AQUA, YELLOW = "#3987e5", "#d95926", "#199e70", "#c98500"
 FIRST_PR_YEAR = 2023
 # Reviewer table columns are per year; years without data stay hidden.
 REVIEW_YEARS = list(range(FIRST_PR_YEAR, 2031))
+# One line per top-N review share; keep in sync with TOP_N in
+# collect/pr_metrics.py. The lines are nested (top-1 <= top-2 <= ...), so they
+# take an ordinal blue ramp, darkest for top-1, checked against Grafana's dark
+# panel surface (#181b1f).
+TOP_N = (1, 2, 3, 5, 10)
+TOP_COLORS = ("#1757ac", "#257de0", "#519ced", "#84b9f3", "#cce3fd")
+# Commit authors by commits (5+, 2-4, 1): ordered groups, same ramp in 3 steps,
+# brightest for the regulars.
+DEPTH_COLORS = ("#b6d5f8", "#519ced", "#1757ac")
+# Percentile lines p50, p75, p90, p95: nested too, same ramp in 4 steps.
+PCT_COLORS = ("#1757ac", "#338ced", "#84b9f3", "#cce3fd")
+LOG_SCALE = (
+    "Log scale: in a typical month p95 is 20-50 times p50 (up to 300), so a "
+    "linear axis would flatten p50 to the floor."
+)
 
-MILESTONES = """time,text
-2019-10-21,SVN to git: llvm-project monorepo moves to GitHub
-2022-01-01,Bugzilla to GitHub Issues
-2023-09-01,Phabricator to GitHub pull requests
-2026-01-16,LLVM AI tool policy (Assisted-by trailers)
-"""
+
+def percentiles(column):
+    """{csv column: (label, color)} for p50..p95 of a metric; p50 is stored as
+    median_<metric> in the CSVs."""
+    cols = [f"median_{column}"] + [f"p{p}_{column}" for p in (75, 90, 95)]
+    labels = ["p50", "p75", "p90", "p95"]
+    return {c: (n, color) for c, n, color in zip(cols, labels, PCT_COLORS)}
 
 
 class Layout:
@@ -49,10 +68,12 @@ class Layout:
         )
 
 
-def query(csv, columns, ref="A"):
+def query(csv, columns, computed=(), ref="A"):
     """columns: (csv column, display name, type) with type in
-    timestamp | number | string."""
-    return {
+    timestamp | number | string. computed: (expression, display name) pairs,
+    Infinity computed columns over the display names of `columns`; the
+    expressions may use dashboard variables."""
+    q = {
         "refId": ref,
         "datasource": DS,
         "type": "csv",
@@ -65,13 +86,40 @@ def query(csv, columns, ref="A"):
         "columns": [{"selector": s, "text": t, "type": ty} for s, t, ty in columns],
         "filters": [],
     }
+    if computed:
+        q["computed_columns"] = [
+            {"selector": e, "text": n, "type": "number"} for e, n in computed
+        ]
+    return q
 
 
-def organize(names):
-    """Infinity's backend parser sorts columns by name; put them back."""
+def is_column(selector):
+    return re.fullmatch(r"\w+", selector) is not None
+
+
+def series_query(csv, x, series, inputs=()):
+    """x: (csv column, display name, type) or None. series: {csv column or
+    expression: (display name, color)}. inputs: every CSV column the
+    expressions use; they are read under their own names, since expressions
+    see display names, and dropped by organize(). A series that is itself an
+    input is passed through as a computed column."""
+    direct = [c for c in series if is_column(c) and c not in inputs]
+    cols = [x] if x else []
+    cols += [(c, series[c][0], "number") for c in direct]
+    cols += [(c, c, "number") for c in inputs]
+    computed = [(c, n) for c, (n, _) in series.items() if c not in direct]
+    return query(csv, cols, computed)
+
+
+def organize(names, exclude=()):
+    """Infinity's backend parser sorts columns by name; put them back and drop
+    the inputs of computed columns."""
     return {
         "id": "organize",
-        "options": {"indexByName": {n: i for i, n in enumerate(names)}},
+        "options": {
+            "indexByName": {n: i for i, n in enumerate(names)},
+            "excludeByName": {n: True for n in exclude},
+        },
     }
 
 
@@ -101,13 +149,17 @@ def color_overrides(colors):
     ]
 
 
-def stat(title, csv, column, name, unit="none", description=""):
+def legend():
+    return {"displayMode": "list", "placement": "bottom", "showLegend": True}
+
+
+def stat(title, csv, column, unit="none", description=""):
     return {
         "type": "stat",
         "title": title,
         "description": description,
         "datasource": DS,
-        "targets": [query(csv, [(column, name, "number")])],
+        "targets": [query(csv, [(column, title, "number")])],
         "options": {
             "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
             "colorMode": "none",
@@ -127,33 +179,57 @@ def stat(title, csv, column, name, unit="none", description=""):
 
 
 def timeseries(
-    title, csv, time_col, series, unit="none", bars=False, log=False, **extra
+    title,
+    csv,
+    time_col,
+    series,
+    unit="none",
+    bars=False,
+    log=False,
+    stack=False,
+    lines=(),
+    inputs=(),
+    fill=8,
+    **extra,
 ):
-    """series: {csv column: (display name, color)}."""
-    cols = [(time_col, "Time", "timestamp")]
-    cols += [(c, n, "number") for c, (n, _) in series.items()]
+    """series: {csv column or expression: (display name, color)}. With bars,
+    the series named in `lines` are still drawn as unstacked lines."""
     custom = {
         "drawStyle": "bars" if bars else "line",
         "lineWidth": 2,
-        "fillOpacity": 60 if bars else 8,
+        "fillOpacity": 60 if bars else fill,
         "pointSize": 4,
         "showPoints": "never",
         "spanNulls": True,
         "axisSoftMin": 0,
+        "stacking": {"mode": "normal" if stack else "none", "group": "A"},
         "scaleDistribution": {"type": "log", "log": 10} if log else {"type": "linear"},
     }
+    if log:
+        # Say so on the axis itself: equal steps are x10, not +N.
+        custom["axisLabel"] = "log scale"
+    as_line = [
+        {
+            "matcher": {"id": "byName", "options": name},
+            "properties": [
+                {"id": "custom.drawStyle", "value": "line"},
+                {"id": "custom.fillOpacity", "value": 0},
+                {"id": "custom.showPoints", "value": "always"},
+                {"id": "custom.stacking", "value": {"mode": "none", "group": "A"}},
+            ],
+        }
+        for name in lines
+    ]
     return {
         "type": "timeseries",
         "title": title,
         "datasource": DS,
-        "targets": [query(csv, cols)],
-        "transformations": [organize(["Time"] + [n for n, _ in series.values()])],
+        "targets": [series_query(csv, (time_col, "Time", "timestamp"), series, inputs)],
+        "transformations": [
+            organize(["Time"] + [n for n, _ in series.values()], inputs)
+        ],
         "options": {
-            "legend": {
-                "displayMode": "list",
-                "placement": "bottom",
-                "showLegend": True,
-            },
+            "legend": legend(),
             "tooltip": {"mode": "multi", "sort": "none"},
         },
         "fieldConfig": {
@@ -162,34 +238,31 @@ def timeseries(
                 "custom": custom,
                 "color": {"mode": "palette-classic"},
             },
-            "overrides": color_overrides({n: c for n, c in series.values()}),
+            "overrides": color_overrides({n: c for n, c in series.values()}) + as_line,
         },
         **extra,
     }
 
 
-def barchart(title, csv, x_col, series, unit="none", **extra):
-    """Grouped bars over a categorical x (year, month)."""
-    cols = [(x_col, "Period", "string")]
-    cols += [(c, n, "number") for c, (n, _) in series.items()]
+def barchart(title, csv, x_col, series, unit="none", stack=False, inputs=(), **extra):
+    """Bars over a categorical x (year, month), grouped or stacked."""
     return {
         "type": "barchart",
         "title": title,
         "datasource": DS,
-        "targets": [query(csv, cols)],
-        "transformations": [organize(["Period"] + [n for n, _ in series.values()])],
+        "targets": [series_query(csv, (x_col, "Period", "string"), series, inputs)],
+        "transformations": [
+            organize(["Period"] + [n for n, _ in series.values()], inputs)
+        ],
         "options": {
             "xField": "Period",
             "orientation": "vertical",
+            "stacking": "normal" if stack else "none",
             "groupWidth": 0.75,
             "barWidth": 0.9,
             "showValue": "never",
             "xTickLabelSpacing": 60,
-            "legend": {
-                "displayMode": "list",
-                "placement": "bottom",
-                "showLegend": True,
-            },
+            "legend": legend(),
             "tooltip": {"mode": "multi", "sort": "none"},
         },
         "fieldConfig": {
@@ -197,111 +270,6 @@ def barchart(title, csv, x_col, series, unit="none", **extra):
             "overrides": series_overrides(series, unit),
         },
         **extra,
-    }
-
-
-def hide(*names):
-    return [
-        {
-            "matcher": {"id": "byName", "options": n},
-            "properties": [{"id": "custom.hidden", "value": True}],
-        }
-        for n in names
-    ]
-
-
-def open_prs_table():
-    cols = [
-        ("number", "PR", "number"),
-        ("title", "Title", "string"),
-        ("url", "url", "string"),
-        ("author", "Author", "string"),
-        ("age_days", "Age, days", "number"),
-        ("first_review", "First review", "timestamp"),
-        ("reviewers", "Reviewers", "string"),
-        ("additions", "+", "number"),
-        ("deletions", "-", "number"),
-        ("state", "state", "string"),
-        ("draft", "draft", "number"),
-    ]
-    link = [
-        {"title": "Open on GitHub", "url": "${__data.fields.url}", "targetBlank": True}
-    ]
-    age_thresholds = {
-        "mode": "absolute",
-        "steps": [
-            {"color": "transparent", "value": None},
-            {"color": "#c98500", "value": 30},
-            {"color": "#d03b3b", "value": 90},
-        ],
-    }
-    return {
-        "type": "table",
-        "title": "Open pull requests, oldest first",
-        "description": "Non-draft open PRs. An empty 'First review' means nobody but "
-        "the author and bots has reviewed it yet.",
-        "datasource": DS,
-        "targets": [query("prs/prs.csv", cols)],
-        "transformations": [
-            {
-                "id": "filterByValue",
-                "options": {
-                    "type": "include",
-                    "match": "all",
-                    "filters": [
-                        {
-                            "fieldName": "state",
-                            "config": {"id": "equal", "options": {"value": "OPEN"}},
-                        },
-                        {
-                            "fieldName": "draft",
-                            "config": {"id": "equal", "options": {"value": 0}},
-                        },
-                    ],
-                },
-            },
-            {
-                "id": "sortBy",
-                "options": {"sort": [{"field": "Age, days", "desc": True}]},
-            },
-            organize([t for _, t, _ in cols]),
-        ],
-        "options": {"showHeader": True, "cellHeight": "sm", "footer": {"show": False}},
-        "fieldConfig": {
-            "defaults": {"custom": {"align": "auto", "filterable": True}},
-            "overrides": hide("url", "state", "draft")
-            + [
-                {
-                    "matcher": {"id": "byName", "options": "Title"},
-                    "properties": [
-                        {"id": "links", "value": link},
-                        {"id": "custom.width", "value": 520},
-                    ],
-                },
-                {
-                    "matcher": {"id": "byName", "options": "PR"},
-                    "properties": [
-                        {"id": "links", "value": link},
-                        {"id": "custom.width", "value": 80},
-                    ],
-                },
-                {
-                    "matcher": {"id": "byName", "options": "First review"},
-                    "properties": [{"id": "unit", "value": "time:YYYY-MM-DD"}],
-                },
-                {
-                    "matcher": {"id": "byName", "options": "Age, days"},
-                    "properties": [
-                        {"id": "decimals", "value": 0},
-                        {"id": "thresholds", "value": age_thresholds},
-                        {
-                            "id": "custom.cellOptions",
-                            "value": {"type": "color-background", "mode": "basic"},
-                        },
-                    ],
-                },
-            ],
-        },
     }
 
 
@@ -320,10 +288,11 @@ def reviewers_table():
     }
     return {
         "type": "table",
-        "title": "Reviewers: PRs reviewed per year (PR creation year)",
+        "title": "Reviewers: PRs reviewed per year",
         "description": "A PR counts for a reviewer if they submitted at least one "
         "review on it (approve, request changes or review comment). "
-        "The author and bots are excluded.",
+        "The author and bots are excluded. PRs are counted in the year they "
+        "were opened.",
         "datasource": DS,
         "targets": [query("prs/reviewers.csv", cols)],
         "transformations": [
@@ -349,6 +318,19 @@ def reviewers_table():
             ],
         },
     }
+
+
+RESPONSE = (
+    "A response is the first review or comment by anyone other than the PR "
+    "author, bots excluded; it does not have to come from a reviewer with "
+    "commit access."
+)
+SNAPSHOT = "At the end of each year; the current year shows today's value."
+# Matches SRC_PATHS and TEST_PATHS in collect/git_metrics.py.
+CLANG_TIDY_PATHS = (
+    "Sources: clang-tools-extra/clang-tidy (checks, core, tools). Tests: "
+    "clang-tools-extra/test/clang-tidy and unittests/clang-tidy."
+)
 
 
 def dashboard():
@@ -377,10 +359,11 @@ def dashboard():
             "prs/yearly.csv",
             "top3_review_share",
             "percentunit",
-            "Share of all (PR, reviewer) pairs this year taken by the three busiest reviewers.",
+            "Share of all (PR, reviewer) pairs this year taken by the three "
+            "busiest reviewers. Other N: see the review-share panel below.",
         ),
     ]:
-        L.add(stat(title, csv, col, title, unit, desc), 4, 4)
+        L.add(stat(title, csv, col, unit, desc), 4, 4)
     L.add(
         timeseries(
             "Open PRs at the end of each day",
@@ -397,110 +380,155 @@ def dashboard():
     )
     L.add(
         barchart(
-            "PRs per month by creation date",
+            "PRs opened each month: merged, closed or still open now",
             "prs/monthly.csv",
             "period",
             {
-                "opened": ("Opened", BLUE),
-                "merged": ("Merged (so far)", ORANGE),
-                "closed_unmerged": ("Closed without merge", AQUA),
+                "merged": ("Merged", BLUE),
+                "closed_unmerged": ("Closed without merge", ORANGE),
+                "still_open": ("Still open", YELLOW),
             },
+            stack=True,
+            description="The bar height is how many PRs were opened that month. "
+            "The colors split those same PRs by what happened to them as of "
+            "today, whenever it happened. Recent months still have many open "
+            "PRs, so their merged part keeps growing.",
         ),
         24,
         9,
     )
     L.add(
         timeseries(
-            "Hours to first human response",
+            "Time to first response",
             "prs/monthly.csv",
             "date",
-            {
-                "median_first_response_h": ("Median", BLUE),
-                "p75_first_response_h": ("p75", ORANGE),
-            },
+            percentiles("first_response_h"),
             unit="h",
             log=True,
+            fill=0,
+            description=f"For PRs opened that month. {RESPONSE} {LOG_SCALE}",
         ),
         8,
         8,
     )
     L.add(
         timeseries(
-            "Days from open to merge",
+            "Time from open to merge",
             "prs/monthly.csv",
             "date",
-            {
-                "median_days_to_merge": ("Median", BLUE),
-                "p75_days_to_merge": ("p75", ORANGE),
-                "p90_days_to_merge": ("p90", AQUA),
-            },
+            percentiles("days_to_merge"),
             unit="d",
             log=True,
+            fill=0,
+            description=f"For merged PRs opened that month. {LOG_SCALE}",
         ),
         8,
         8,
     )
     L.add(
         timeseries(
-            "PRs with no response for a week",
+            "PRs without a response in their first week",
             "prs/monthly.csv",
             "date",
             {"pct_no_response_7d": ("% of PRs opened that month", BLUE)},
             unit="percent",
+            bars=True,
+            description=f"{RESPONSE} A PR counts once it is 7 days old, so the "
+            "current month covers only its first days. A month has 30-100 PRs, "
+            "so one PR moves the bar by 1-3 points.",
         ),
         8,
         8,
     )
-    L.add(open_prs_table(), 24, 14)
 
     L.row("People")
     L.add(
         timeseries(
-            "People per month",
+            "PR authors and reviewers per month",
             "prs/monthly.csv",
             "date",
             {
-                "pr_authors": ("PR authors", BLUE),
-                "pr_authors_merged": ("Authors with a merged PR", ORANGE),
-                "reviewers": ("Reviewers", AQUA),
+                "pr_authors - new_pr_authors": ("Returning authors", BLUE),
+                "new_pr_authors": ("New authors (first PR)", ORANGE),
+                "regular_reviewers": ("Reviewers (3+ PRs)", AQUA),
             },
+            bars=True,
+            stack=True,
+            lines=["Reviewers (3+ PRs)"],
+            inputs=["pr_authors", "new_pr_authors"],
+            description="Bars: people who opened a clang-tidy PR that month, "
+            "split by whether it was their first one. PR data starts in "
+            "September 2023, so the first months count everyone as new. "
+            "Line: people other than the author who reviewed at least 3 PRs "
+            "opened that month (approve, request changes or review comment); "
+            "one-off reviews are left out.",
         ),
         12,
         8,
     )
-    L.add(
-        timeseries(
-            "Top-3 reviewers' share of reviews per month",
-            "prs/monthly.csv",
-            "date",
-            {"top3_review_share": ("Top-3 share", BLUE)},
-            unit="percentunit",
-        ),
-        12,
-        8,
+    top_share = timeseries(
+        "Top reviewers' share of reviews per month",
+        "prs/monthly.csv",
+        "date",
+        # In percent rather than percentunit: whole-number decimals then work
+        # for both the axis and the tooltip.
+        {
+            f"top{n}_review_share * 100": (f"Top-{n}", color)
+            for n, color in zip(TOP_N, TOP_COLORS)
+        },
+        unit="percent",
+        fill=0,
+        inputs=[f"top{n}_review_share" for n in TOP_N],
+        description="Share of all (PR, reviewer) pairs for PRs opened that "
+        "month taken by the N busiest reviewers of the month, one line per "
+        "N. Click a legend entry to show only that line, Ctrl/Cmd+click to "
+        "add or remove lines.",
     )
+    # Tooltip rows in the same top-to-bottom order as the lines.
+    top_share["options"]["tooltip"]["sort"] = "desc"
+    top_share["fieldConfig"]["defaults"].update(decimals=0, max=100)
+    L.add(top_share, 12, 8)
+    # Last in the section, below the charts.
     L.add(reviewers_table(), 24, 12)
 
-    L.row("Contributors and code (since 2016)")
+    L.row("Contributors and code")
     L.add(
         barchart(
             "clang-tidy commit authors per year",
             "git/yearly.csv",
             "period",
             {
-                "authors": ("Authors", BLUE),
-                "new_authors": ("First clang-tidy commit", ORANGE),
+                "authors - new_authors": ("Returning authors", BLUE),
+                "new_authors": ("New authors (first commit)", ORANGE),
             },
+            stack=True,
+            inputs=["authors", "new_authors"],
+            description="People with at least one commit to clang-tidy code or "
+            "tests that year, bots excluded. New: their first clang-tidy "
+            "commit was that year. In the SVN era the author is taken from "
+            "'Patch by' lines when present.",
         ),
         12,
         8,
     )
     L.add(
         barchart(
-            "LLVM commit authors per year (whole monorepo)",
-            "git/llvm_yearly.csv",
-            "year",
-            {"authors": ("Authors", BLUE)},
+            "clang-tidy commit authors by number of commits",
+            "git/yearly.csv",
+            "period",
+            # Ordered groups: one blue ramp, the regulars brightest.
+            {
+                "authors_ge5_commits": ("5+ commits", DEPTH_COLORS[0]),
+                "authors - one_commit_authors - authors_ge5_commits": (
+                    "2-4 commits",
+                    DEPTH_COLORS[1],
+                ),
+                "one_commit_authors": ("1 commit", DEPTH_COLORS[2]),
+            },
+            stack=True,
+            inputs=["authors", "one_commit_authors", "authors_ge5_commits"],
+            description="The same people as the chart on the left, split by "
+            "how many commits to clang-tidy code or tests they made that year.",
         ),
         12,
         8,
@@ -511,65 +539,68 @@ def dashboard():
             "git/yearly.csv",
             "period",
             {
-                "via_phabricator": ("Reviewed on Phabricator", BLUE),
+                "commits - via_github_pr - no_review_link": (
+                    "Reviewed on Phabricator",
+                    BLUE,
+                ),
                 "via_github_pr": ("GitHub PR", ORANGE),
                 "no_review_link": ("No review link", AQUA),
             },
+            stack=True,
+            inputs=["commits", "via_github_pr", "no_review_link"],
+            description="The bar height is all commits that year. A few commits "
+            "link both a Phabricator review and a GitHub PR; they count as "
+            "GitHub PR.",
         ),
         12,
         8,
     )
     L.add(
         barchart(
-            "Lines of code (no blanks or comments), end of year",
+            "clang-tidy checks",
+            "git/loc_yearly.csv",
+            "year",
+            {"checks": ("Checks", BLUE)},
+            description=f"Registered checks, including aliases. {SNAPSHOT}",
+        ),
+        12,
+        8,
+    )
+    L.add(
+        barchart(
+            "clang-tidy lines of code",
             "git/loc_yearly.csv",
             "year",
             {"src_code": ("Sources", BLUE), "test_code": ("Tests", ORANGE)},
             unit="short",
+            stack=True,
+            description="All of clang-tidy: the bar height is sources plus "
+            f"tests. {CLANG_TIDY_PATHS} C/C++ and Python code lines, without "
+            f"blanks and comments. {SNAPSHOT}",
         ),
         12,
         8,
     )
     L.add(
         barchart(
-            "Registered checks (incl. aliases), end of year",
-            "git/loc_yearly.csv",
-            "year",
-            {"checks": ("Checks", BLUE)},
-        ),
-        12,
-        8,
-    )
-    L.add(
-        barchart(
-            "LLVM commits with an AI-assistance trailer per year",
-            "git/llvm_yearly.csv",
-            "year",
-            {"ai_disclosed": ("Assisted-by / Co-authored-by AI", YELLOW)},
+            "clang-tidy lines of code: net change per month",
+            "git/monthly.csv",
+            "period",
+            {
+                "src_added - src_deleted": ("Sources", BLUE),
+                "test_added - test_deleted": ("Tests", ORANGE),
+            },
+            unit="short",
+            stack=True,
+            inputs=["src_added", "src_deleted", "test_added", "test_deleted"],
+            description=f"{CLANG_TIDY_PATHS} Lines added minus lines deleted in "
+            "C/C++ and Python files that month, from git diffs. Unlike the "
+            "yearly chart this also counts blank and comment lines.",
         ),
         12,
         8,
     )
 
-    annotation = {
-        "datasource": DS,
-        "enable": True,
-        "iconColor": "#898781",
-        "name": "LLVM milestones",
-        "target": {
-            "refId": "Anno",
-            "datasource": DS,
-            "type": "csv",
-            "source": "inline",
-            "parser": "backend",
-            "format": "table",
-            "data": MILESTONES,
-            "columns": [
-                {"selector": "time", "text": "time", "type": "timestamp"},
-                {"selector": "text", "text": "text", "type": "string"},
-            ],
-        },
-    }
     return {
         "uid": "clang-tidy-metrics",
         "title": "clang-tidy metrics",
@@ -583,7 +614,7 @@ def dashboard():
         "time": {"from": "2023-09-01T00:00:00.000Z", "to": "now"},
         "timepicker": {},
         "templating": {"list": []},
-        "annotations": {"list": [annotation]},
+        "annotations": {"list": []},
         "links": [
             {
                 "title": "Data and scripts",

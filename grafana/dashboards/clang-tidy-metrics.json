@@ -20,41 +20,7 @@
     "list": []
   },
   "annotations": {
-    "list": [
-      {
-        "datasource": {
-          "type": "yesoreyeram-infinity-datasource",
-          "uid": "metrics-csv"
-        },
-        "enable": true,
-        "iconColor": "#898781",
-        "name": "LLVM milestones",
-        "target": {
-          "refId": "Anno",
-          "datasource": {
-            "type": "yesoreyeram-infinity-datasource",
-            "uid": "metrics-csv"
-          },
-          "type": "csv",
-          "source": "inline",
-          "parser": "backend",
-          "format": "table",
-          "data": "time,text\n2019-10-21,SVN to git: llvm-project monorepo moves to GitHub\n2022-01-01,Bugzilla to GitHub Issues\n2023-09-01,Phabricator to GitHub pull requests\n2026-01-16,LLVM AI tool policy (Assisted-by trailers)\n",
-          "columns": [
-            {
-              "selector": "time",
-              "text": "time",
-              "type": "timestamp"
-            },
-            {
-              "selector": "text",
-              "text": "text",
-              "type": "string"
-            }
-          ]
-        }
-      }
-    ]
+    "list": []
   },
   "links": [
     {
@@ -416,7 +382,7 @@
     {
       "type": "stat",
       "title": "Top-3 review share",
-      "description": "Share of all (PR, reviewer) pairs this year taken by the three busiest reviewers.",
+      "description": "Share of all (PR, reviewer) pairs this year taken by the three busiest reviewers. Other N: see the review-share panel below.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -538,7 +504,8 @@
               "Open": 1,
               "Open > 30 days": 2,
               "Never reviewed": 3
-            }
+            },
+            "excludeByName": {}
           }
         }
       ],
@@ -564,6 +531,10 @@
             "showPoints": "never",
             "spanNulls": true,
             "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
             "scaleDistribution": {
               "type": "linear"
             }
@@ -630,7 +601,7 @@
     },
     {
       "type": "barchart",
-      "title": "PRs per month by creation date",
+      "title": "PRs opened each month: merged, closed or still open now",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -659,18 +630,18 @@
               "type": "string"
             },
             {
-              "selector": "opened",
-              "text": "Opened",
-              "type": "number"
-            },
-            {
               "selector": "merged",
-              "text": "Merged (so far)",
+              "text": "Merged",
               "type": "number"
             },
             {
               "selector": "closed_unmerged",
               "text": "Closed without merge",
+              "type": "number"
+            },
+            {
+              "selector": "still_open",
+              "text": "Still open",
               "type": "number"
             }
           ],
@@ -683,16 +654,18 @@
           "options": {
             "indexByName": {
               "Period": 0,
-              "Opened": 1,
-              "Merged (so far)": 2,
-              "Closed without merge": 3
-            }
+              "Merged": 1,
+              "Closed without merge": 2,
+              "Still open": 3
+            },
+            "excludeByName": {}
           }
         }
       ],
       "options": {
         "xField": "Period",
         "orientation": "vertical",
+        "stacking": "normal",
         "groupWidth": 0.75,
         "barWidth": 0.9,
         "showValue": "never",
@@ -718,7 +691,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Opened"
+              "options": "Merged"
             },
             "properties": [
               {
@@ -737,7 +710,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Merged (so far)"
+              "options": "Closed without merge"
             },
             "properties": [
               {
@@ -756,14 +729,14 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Closed without merge"
+              "options": "Still open"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#199e70"
+                  "fixedColor": "#c98500"
                 }
               },
               {
@@ -774,6 +747,7 @@
           }
         ]
       },
+      "description": "The bar height is how many PRs were opened that month. The colors split those same PRs by what happened to them as of today, whenever it happened. Recent months still have many open PRs, so their merged part keeps growing.",
       "id": 9,
       "gridPos": {
         "x": 0,
@@ -784,7 +758,7 @@
     },
     {
       "type": "timeseries",
-      "title": "Hours to first human response",
+      "title": "Time to first response",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -814,12 +788,22 @@
             },
             {
               "selector": "median_first_response_h",
-              "text": "Median",
+              "text": "p50",
               "type": "number"
             },
             {
               "selector": "p75_first_response_h",
               "text": "p75",
+              "type": "number"
+            },
+            {
+              "selector": "p90_first_response_h",
+              "text": "p90",
+              "type": "number"
+            },
+            {
+              "selector": "p95_first_response_h",
+              "text": "p95",
               "type": "number"
             }
           ],
@@ -832,9 +816,12 @@
           "options": {
             "indexByName": {
               "Time": 0,
-              "Median": 1,
-              "p75": 2
-            }
+              "p50": 1,
+              "p75": 2,
+              "p90": 3,
+              "p95": 4
+            },
+            "excludeByName": {}
           }
         }
       ],
@@ -855,15 +842,20 @@
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 8,
+            "fillOpacity": 0,
             "pointSize": 4,
             "showPoints": "never",
             "spanNulls": true,
             "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
             "scaleDistribution": {
               "type": "log",
               "log": 10
-            }
+            },
+            "axisLabel": "log scale"
           },
           "color": {
             "mode": "palette-classic"
@@ -873,14 +865,14 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Median"
+              "options": "p50"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#3987e5"
+                  "fixedColor": "#1757ac"
                 }
               }
             ]
@@ -895,13 +887,44 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#d95926"
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p90"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#84b9f3"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#cce3fd"
                 }
               }
             ]
           }
         ]
       },
+      "description": "For PRs opened that month. A response is the first review or comment by anyone other than the PR author, bots excluded; it does not have to come from a reviewer with commit access. Log scale: in a typical month p95 is 20-50 times p50 (up to 300), so a linear axis would flatten p50 to the floor.",
       "id": 10,
       "gridPos": {
         "x": 0,
@@ -912,7 +935,7 @@
     },
     {
       "type": "timeseries",
-      "title": "Days from open to merge",
+      "title": "Time from open to merge",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -942,7 +965,7 @@
             },
             {
               "selector": "median_days_to_merge",
-              "text": "Median",
+              "text": "p50",
               "type": "number"
             },
             {
@@ -953,6 +976,11 @@
             {
               "selector": "p90_days_to_merge",
               "text": "p90",
+              "type": "number"
+            },
+            {
+              "selector": "p95_days_to_merge",
+              "text": "p95",
               "type": "number"
             }
           ],
@@ -965,10 +993,12 @@
           "options": {
             "indexByName": {
               "Time": 0,
-              "Median": 1,
+              "p50": 1,
               "p75": 2,
-              "p90": 3
-            }
+              "p90": 3,
+              "p95": 4
+            },
+            "excludeByName": {}
           }
         }
       ],
@@ -989,15 +1019,20 @@
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 8,
+            "fillOpacity": 0,
             "pointSize": 4,
             "showPoints": "never",
             "spanNulls": true,
             "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
             "scaleDistribution": {
               "type": "log",
               "log": 10
-            }
+            },
+            "axisLabel": "log scale"
           },
           "color": {
             "mode": "palette-classic"
@@ -1007,14 +1042,14 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Median"
+              "options": "p50"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#3987e5"
+                  "fixedColor": "#1757ac"
                 }
               }
             ]
@@ -1029,7 +1064,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#d95926"
+                  "fixedColor": "#338ced"
                 }
               }
             ]
@@ -1044,13 +1079,29 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#199e70"
+                  "fixedColor": "#84b9f3"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#cce3fd"
                 }
               }
             ]
           }
         ]
       },
+      "description": "For merged PRs opened that month. Log scale: in a typical month p95 is 20-50 times p50 (up to 300), so a linear axis would flatten p50 to the floor.",
       "id": 11,
       "gridPos": {
         "x": 8,
@@ -1061,7 +1112,7 @@
     },
     {
       "type": "timeseries",
-      "title": "PRs with no response for a week",
+      "title": "PRs without a response in their first week",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -1105,7 +1156,8 @@
             "indexByName": {
               "Time": 0,
               "% of PRs opened that month": 1
-            }
+            },
+            "excludeByName": {}
           }
         }
       ],
@@ -1124,13 +1176,17 @@
         "defaults": {
           "unit": "percent",
           "custom": {
-            "drawStyle": "line",
+            "drawStyle": "bars",
             "lineWidth": 2,
-            "fillOpacity": 8,
+            "fillOpacity": 60,
             "pointSize": 4,
             "showPoints": "never",
             "spanNulls": true,
             "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
             "scaleDistribution": {
               "type": "linear"
             }
@@ -1157,6 +1213,7 @@
           }
         ]
       },
+      "description": "A response is the first review or comment by anyone other than the PR author, bots excluded; it does not have to come from a reviewer with commit access. A PR counts once it is 7 days old, so the current month covers only its first days. A month has 30-100 PRs, so one PR moves the bar by 1-3 points.",
       "id": 12,
       "gridPos": {
         "x": 16,
@@ -1166,320 +1223,21 @@
       }
     },
     {
-      "type": "table",
-      "title": "Open pull requests, oldest first",
-      "description": "Non-draft open PRs. An empty 'First review' means nobody but the author and bots has reviewed it yet.",
-      "datasource": {
-        "type": "yesoreyeram-infinity-datasource",
-        "uid": "metrics-csv"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "yesoreyeram-infinity-datasource",
-            "uid": "metrics-csv"
-          },
-          "type": "csv",
-          "source": "url",
-          "parser": "backend",
-          "format": "table",
-          "url": "prs/prs.csv",
-          "url_options": {
-            "method": "GET",
-            "data": ""
-          },
-          "root_selector": "",
-          "columns": [
-            {
-              "selector": "number",
-              "text": "PR",
-              "type": "number"
-            },
-            {
-              "selector": "title",
-              "text": "Title",
-              "type": "string"
-            },
-            {
-              "selector": "url",
-              "text": "url",
-              "type": "string"
-            },
-            {
-              "selector": "author",
-              "text": "Author",
-              "type": "string"
-            },
-            {
-              "selector": "age_days",
-              "text": "Age, days",
-              "type": "number"
-            },
-            {
-              "selector": "first_review",
-              "text": "First review",
-              "type": "timestamp"
-            },
-            {
-              "selector": "reviewers",
-              "text": "Reviewers",
-              "type": "string"
-            },
-            {
-              "selector": "additions",
-              "text": "+",
-              "type": "number"
-            },
-            {
-              "selector": "deletions",
-              "text": "-",
-              "type": "number"
-            },
-            {
-              "selector": "state",
-              "text": "state",
-              "type": "string"
-            },
-            {
-              "selector": "draft",
-              "text": "draft",
-              "type": "number"
-            }
-          ],
-          "filters": []
-        }
-      ],
-      "transformations": [
-        {
-          "id": "filterByValue",
-          "options": {
-            "type": "include",
-            "match": "all",
-            "filters": [
-              {
-                "fieldName": "state",
-                "config": {
-                  "id": "equal",
-                  "options": {
-                    "value": "OPEN"
-                  }
-                }
-              },
-              {
-                "fieldName": "draft",
-                "config": {
-                  "id": "equal",
-                  "options": {
-                    "value": 0
-                  }
-                }
-              }
-            ]
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Age, days",
-                "desc": true
-              }
-            ]
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "PR": 0,
-              "Title": 1,
-              "url": 2,
-              "Author": 3,
-              "Age, days": 4,
-              "First review": 5,
-              "Reviewers": 6,
-              "+": 7,
-              "-": 8,
-              "state": 9,
-              "draft": 10
-            }
-          }
-        }
-      ],
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "footer": {
-          "show": false
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "align": "auto",
-            "filterable": true
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "url"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "state"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "draft"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Title"
-            },
-            "properties": [
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "Open on GitHub",
-                    "url": "${__data.fields.url}",
-                    "targetBlank": true
-                  }
-                ]
-              },
-              {
-                "id": "custom.width",
-                "value": 520
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "PR"
-            },
-            "properties": [
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "Open on GitHub",
-                    "url": "${__data.fields.url}",
-                    "targetBlank": true
-                  }
-                ]
-              },
-              {
-                "id": "custom.width",
-                "value": 80
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "First review"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "time:YYYY-MM-DD"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Age, days"
-            },
-            "properties": [
-              {
-                "id": "decimals",
-                "value": 0
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "transparent",
-                      "value": null
-                    },
-                    {
-                      "color": "#c98500",
-                      "value": 30
-                    },
-                    {
-                      "color": "#d03b3b",
-                      "value": 90
-                    }
-                  ]
-                }
-              },
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-background",
-                  "mode": "basic"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "id": 13,
-      "gridPos": {
-        "x": 0,
-        "y": 31,
-        "w": 24,
-        "h": 14
-      }
-    },
-    {
       "type": "row",
       "title": "People",
       "collapsed": false,
       "panels": [],
-      "id": 14,
+      "id": 13,
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 31,
         "w": 24,
         "h": 1
       }
     },
     {
       "type": "timeseries",
-      "title": "People per month",
+      "title": "PR authors and reviewers per month",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -1508,22 +1266,34 @@
               "type": "timestamp"
             },
             {
+              "selector": "regular_reviewers",
+              "text": "Reviewers (3+ PRs)",
+              "type": "number"
+            },
+            {
               "selector": "pr_authors",
-              "text": "PR authors",
+              "text": "pr_authors",
               "type": "number"
             },
             {
-              "selector": "pr_authors_merged",
-              "text": "Authors with a merged PR",
-              "type": "number"
-            },
-            {
-              "selector": "reviewers",
-              "text": "Reviewers",
+              "selector": "new_pr_authors",
+              "text": "new_pr_authors",
               "type": "number"
             }
           ],
-          "filters": []
+          "filters": [],
+          "computed_columns": [
+            {
+              "selector": "pr_authors - new_pr_authors",
+              "text": "Returning authors",
+              "type": "number"
+            },
+            {
+              "selector": "new_pr_authors",
+              "text": "New authors (first PR)",
+              "type": "number"
+            }
+          ]
         }
       ],
       "transformations": [
@@ -1532,9 +1302,13 @@
           "options": {
             "indexByName": {
               "Time": 0,
-              "PR authors": 1,
-              "Authors with a merged PR": 2,
-              "Reviewers": 3
+              "Returning authors": 1,
+              "New authors (first PR)": 2,
+              "Reviewers (3+ PRs)": 3
+            },
+            "excludeByName": {
+              "pr_authors": true,
+              "new_pr_authors": true
             }
           }
         }
@@ -1554,13 +1328,17 @@
         "defaults": {
           "unit": "none",
           "custom": {
-            "drawStyle": "line",
+            "drawStyle": "bars",
             "lineWidth": 2,
-            "fillOpacity": 8,
+            "fillOpacity": 60,
             "pointSize": 4,
             "showPoints": "never",
             "spanNulls": true,
             "axisSoftMin": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
             "scaleDistribution": {
               "type": "linear"
             }
@@ -1573,7 +1351,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "PR authors"
+              "options": "Returning authors"
             },
             "properties": [
               {
@@ -1588,7 +1366,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Authors with a merged PR"
+              "options": "New authors (first PR)"
             },
             "properties": [
               {
@@ -1603,7 +1381,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Reviewers"
+              "options": "Reviewers (3+ PRs)"
             },
             "properties": [
               {
@@ -1614,20 +1392,48 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reviewers (3+ PRs)"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            ]
           }
         ]
       },
-      "id": 15,
+      "description": "Bars: people who opened a clang-tidy PR that month, split by whether it was their first one. PR data starts in September 2023, so the first months count everyone as new. Line: people other than the author who reviewed at least 3 PRs opened that month (approve, request changes or review comment); one-off reviews are left out.",
+      "id": 14,
       "gridPos": {
         "x": 0,
-        "y": 46,
+        "y": 32,
         "w": 12,
         "h": 8
       }
     },
     {
       "type": "timeseries",
-      "title": "Top-3 reviewers' share of reviews per month",
+      "title": "Top reviewers' share of reviews per month",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -1656,12 +1462,59 @@
               "type": "timestamp"
             },
             {
+              "selector": "top1_review_share",
+              "text": "top1_review_share",
+              "type": "number"
+            },
+            {
+              "selector": "top2_review_share",
+              "text": "top2_review_share",
+              "type": "number"
+            },
+            {
               "selector": "top3_review_share",
-              "text": "Top-3 share",
+              "text": "top3_review_share",
+              "type": "number"
+            },
+            {
+              "selector": "top5_review_share",
+              "text": "top5_review_share",
+              "type": "number"
+            },
+            {
+              "selector": "top10_review_share",
+              "text": "top10_review_share",
               "type": "number"
             }
           ],
-          "filters": []
+          "filters": [],
+          "computed_columns": [
+            {
+              "selector": "top1_review_share * 100",
+              "text": "Top-1",
+              "type": "number"
+            },
+            {
+              "selector": "top2_review_share * 100",
+              "text": "Top-2",
+              "type": "number"
+            },
+            {
+              "selector": "top3_review_share * 100",
+              "text": "Top-3",
+              "type": "number"
+            },
+            {
+              "selector": "top5_review_share * 100",
+              "text": "Top-5",
+              "type": "number"
+            },
+            {
+              "selector": "top10_review_share * 100",
+              "text": "Top-10",
+              "type": "number"
+            }
+          ]
         }
       ],
       "transformations": [
@@ -1670,7 +1523,18 @@
           "options": {
             "indexByName": {
               "Time": 0,
-              "Top-3 share": 1
+              "Top-1": 1,
+              "Top-2": 2,
+              "Top-3": 3,
+              "Top-5": 4,
+              "Top-10": 5
+            },
+            "excludeByName": {
+              "top1_review_share": true,
+              "top2_review_share": true,
+              "top3_review_share": true,
+              "top5_review_share": true,
+              "top10_review_share": true
             }
           }
         }
@@ -1683,58 +1547,125 @@
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "none"
+          "sort": "desc"
         }
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
+          "unit": "percent",
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 8,
+            "fillOpacity": 0,
             "pointSize": 4,
             "showPoints": "never",
             "spanNulls": true,
             "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
             "scaleDistribution": {
               "type": "linear"
             }
           },
           "color": {
             "mode": "palette-classic"
-          }
+          },
+          "decimals": 0,
+          "max": 100
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "Top-3 share"
+              "options": "Top-1"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#3987e5"
+                  "fixedColor": "#1757ac"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Top-2"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#257de0"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Top-3"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#519ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Top-5"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#84b9f3"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Top-10"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#cce3fd"
                 }
               }
             ]
           }
         ]
       },
-      "id": 16,
+      "description": "Share of all (PR, reviewer) pairs for PRs opened that month taken by the N busiest reviewers of the month, one line per N. Click a legend entry to show only that line, Ctrl/Cmd+click to add or remove lines.",
+      "id": 15,
       "gridPos": {
         "x": 12,
-        "y": 46,
+        "y": 32,
         "w": 12,
         "h": 8
       }
     },
     {
       "type": "table",
-      "title": "Reviewers: PRs reviewed per year (PR creation year)",
-      "description": "A PR counts for a reviewer if they submitted at least one review on it (approve, request changes or review comment). The author and bots are excluded.",
+      "title": "Reviewers: PRs reviewed per year",
+      "description": "A PR counts for a reviewer if they submitted at least one review on it (approve, request changes or review comment). The author and bots are excluded. PRs are counted in the year they were opened.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -1843,7 +1774,8 @@
               "2028": 7,
               "2029": 8,
               "2030": 9
-            }
+            },
+            "excludeByName": {}
           }
         }
       ],
@@ -1906,23 +1838,23 @@
           }
         ]
       },
-      "id": 17,
+      "id": 16,
       "gridPos": {
         "x": 0,
-        "y": 54,
+        "y": 40,
         "w": 24,
         "h": 12
       }
     },
     {
       "type": "row",
-      "title": "Contributors and code (since 2016)",
+      "title": "Contributors and code",
       "collapsed": false,
       "panels": [],
-      "id": 18,
+      "id": 17,
       "gridPos": {
         "x": 0,
-        "y": 66,
+        "y": 52,
         "w": 24,
         "h": 1
       }
@@ -1959,16 +1891,28 @@
             },
             {
               "selector": "authors",
-              "text": "Authors",
+              "text": "authors",
               "type": "number"
             },
             {
               "selector": "new_authors",
-              "text": "First clang-tidy commit",
+              "text": "new_authors",
               "type": "number"
             }
           ],
-          "filters": []
+          "filters": [],
+          "computed_columns": [
+            {
+              "selector": "authors - new_authors",
+              "text": "Returning authors",
+              "type": "number"
+            },
+            {
+              "selector": "new_authors",
+              "text": "New authors (first commit)",
+              "type": "number"
+            }
+          ]
         }
       ],
       "transformations": [
@@ -1977,8 +1921,12 @@
           "options": {
             "indexByName": {
               "Period": 0,
-              "Authors": 1,
-              "First clang-tidy commit": 2
+              "Returning authors": 1,
+              "New authors (first commit)": 2
+            },
+            "excludeByName": {
+              "authors": true,
+              "new_authors": true
             }
           }
         }
@@ -1986,6 +1934,7 @@
       "options": {
         "xField": "Period",
         "orientation": "vertical",
+        "stacking": "normal",
         "groupWidth": 0.75,
         "barWidth": 0.9,
         "showValue": "never",
@@ -2011,7 +1960,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Authors"
+              "options": "Returning authors"
             },
             "properties": [
               {
@@ -2030,7 +1979,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "First clang-tidy commit"
+              "options": "New authors (first commit)"
             },
             "properties": [
               {
@@ -2048,17 +1997,18 @@
           }
         ]
       },
-      "id": 19,
+      "description": "People with at least one commit to clang-tidy code or tests that year, bots excluded. New: their first clang-tidy commit was that year. In the SVN era the author is taken from 'Patch by' lines when present.",
+      "id": 18,
       "gridPos": {
         "x": 0,
-        "y": 67,
+        "y": 53,
         "w": 12,
         "h": 8
       }
     },
     {
       "type": "barchart",
-      "title": "LLVM commit authors per year (whole monorepo)",
+      "title": "clang-tidy commit authors by number of commits",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -2074,7 +2024,7 @@
           "source": "url",
           "parser": "backend",
           "format": "table",
-          "url": "git/llvm_yearly.csv",
+          "url": "git/yearly.csv",
           "url_options": {
             "method": "GET",
             "data": ""
@@ -2082,17 +2032,44 @@
           "root_selector": "",
           "columns": [
             {
-              "selector": "year",
+              "selector": "period",
               "text": "Period",
               "type": "string"
             },
             {
               "selector": "authors",
-              "text": "Authors",
+              "text": "authors",
+              "type": "number"
+            },
+            {
+              "selector": "one_commit_authors",
+              "text": "one_commit_authors",
+              "type": "number"
+            },
+            {
+              "selector": "authors_ge5_commits",
+              "text": "authors_ge5_commits",
               "type": "number"
             }
           ],
-          "filters": []
+          "filters": [],
+          "computed_columns": [
+            {
+              "selector": "authors_ge5_commits",
+              "text": "5+ commits",
+              "type": "number"
+            },
+            {
+              "selector": "authors - one_commit_authors - authors_ge5_commits",
+              "text": "2-4 commits",
+              "type": "number"
+            },
+            {
+              "selector": "one_commit_authors",
+              "text": "1 commit",
+              "type": "number"
+            }
+          ]
         }
       ],
       "transformations": [
@@ -2101,7 +2078,14 @@
           "options": {
             "indexByName": {
               "Period": 0,
-              "Authors": 1
+              "5+ commits": 1,
+              "2-4 commits": 2,
+              "1 commit": 3
+            },
+            "excludeByName": {
+              "authors": true,
+              "one_commit_authors": true,
+              "authors_ge5_commits": true
             }
           }
         }
@@ -2109,6 +2093,7 @@
       "options": {
         "xField": "Period",
         "orientation": "vertical",
+        "stacking": "normal",
         "groupWidth": 0.75,
         "barWidth": 0.9,
         "showValue": "never",
@@ -2134,14 +2119,52 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Authors"
+              "options": "5+ commits"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#3987e5"
+                  "fixedColor": "#b6d5f8"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "2-4 commits"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#519ced"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "1 commit"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#1757ac"
                 }
               },
               {
@@ -2152,10 +2175,11 @@
           }
         ]
       },
-      "id": 20,
+      "description": "The same people as the chart on the left, split by how many commits to clang-tidy code or tests they made that year.",
+      "id": 19,
       "gridPos": {
         "x": 12,
-        "y": 67,
+        "y": 53,
         "w": 12,
         "h": 8
       }
@@ -2191,7 +2215,25 @@
               "type": "string"
             },
             {
-              "selector": "via_phabricator",
+              "selector": "commits",
+              "text": "commits",
+              "type": "number"
+            },
+            {
+              "selector": "via_github_pr",
+              "text": "via_github_pr",
+              "type": "number"
+            },
+            {
+              "selector": "no_review_link",
+              "text": "no_review_link",
+              "type": "number"
+            }
+          ],
+          "filters": [],
+          "computed_columns": [
+            {
+              "selector": "commits - via_github_pr - no_review_link",
               "text": "Reviewed on Phabricator",
               "type": "number"
             },
@@ -2205,8 +2247,7 @@
               "text": "No review link",
               "type": "number"
             }
-          ],
-          "filters": []
+          ]
         }
       ],
       "transformations": [
@@ -2218,6 +2259,11 @@
               "Reviewed on Phabricator": 1,
               "GitHub PR": 2,
               "No review link": 3
+            },
+            "excludeByName": {
+              "commits": true,
+              "via_github_pr": true,
+              "no_review_link": true
             }
           }
         }
@@ -2225,6 +2271,7 @@
       "options": {
         "xField": "Period",
         "orientation": "vertical",
+        "stacking": "normal",
         "groupWidth": 0.75,
         "barWidth": 0.9,
         "showValue": "never",
@@ -2306,17 +2353,125 @@
           }
         ]
       },
-      "id": 21,
+      "description": "The bar height is all commits that year. A few commits link both a Phabricator review and a GitHub PR; they count as GitHub PR.",
+      "id": 20,
       "gridPos": {
         "x": 0,
-        "y": 75,
+        "y": 61,
         "w": 12,
         "h": 8
       }
     },
     {
       "type": "barchart",
-      "title": "Lines of code (no blanks or comments), end of year",
+      "title": "clang-tidy checks",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "metrics-csv"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "metrics-csv"
+          },
+          "type": "csv",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "git/loc_yearly.csv",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "year",
+              "text": "Period",
+              "type": "string"
+            },
+            {
+              "selector": "checks",
+              "text": "Checks",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Period": 0,
+              "Checks": 1
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "options": {
+        "xField": "Period",
+        "orientation": "vertical",
+        "stacking": "none",
+        "groupWidth": 0.75,
+        "barWidth": 0.9,
+        "showValue": "never",
+        "xTickLabelSpacing": 60,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Checks"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3987e5"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Registered checks, including aliases. At the end of each year; the current year shows today's value.",
+      "id": 21,
+      "gridPos": {
+        "x": 12,
+        "y": 61,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "barchart",
+      "title": "clang-tidy lines of code",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -2366,13 +2521,15 @@
               "Period": 0,
               "Sources": 1,
               "Tests": 2
-            }
+            },
+            "excludeByName": {}
           }
         }
       ],
       "options": {
         "xField": "Period",
         "orientation": "vertical",
+        "stacking": "normal",
         "groupWidth": 0.75,
         "barWidth": 0.9,
         "showValue": "never",
@@ -2435,17 +2592,18 @@
           }
         ]
       },
+      "description": "All of clang-tidy: the bar height is sources plus tests. Sources: clang-tools-extra/clang-tidy (checks, core, tools). Tests: clang-tools-extra/test/clang-tidy and unittests/clang-tidy. C/C++ and Python code lines, without blanks and comments. At the end of each year; the current year shows today's value.",
       "id": 22,
       "gridPos": {
-        "x": 12,
-        "y": 75,
+        "x": 0,
+        "y": 69,
         "w": 12,
         "h": 8
       }
     },
     {
       "type": "barchart",
-      "title": "Registered checks (incl. aliases), end of year",
+      "title": "clang-tidy lines of code: net change per month",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -2461,7 +2619,7 @@
           "source": "url",
           "parser": "backend",
           "format": "table",
-          "url": "git/loc_yearly.csv",
+          "url": "git/monthly.csv",
           "url_options": {
             "method": "GET",
             "data": ""
@@ -2469,17 +2627,44 @@
           "root_selector": "",
           "columns": [
             {
-              "selector": "year",
+              "selector": "period",
               "text": "Period",
               "type": "string"
             },
             {
-              "selector": "checks",
-              "text": "Checks",
+              "selector": "src_added",
+              "text": "src_added",
+              "type": "number"
+            },
+            {
+              "selector": "src_deleted",
+              "text": "src_deleted",
+              "type": "number"
+            },
+            {
+              "selector": "test_added",
+              "text": "test_added",
+              "type": "number"
+            },
+            {
+              "selector": "test_deleted",
+              "text": "test_deleted",
               "type": "number"
             }
           ],
-          "filters": []
+          "filters": [],
+          "computed_columns": [
+            {
+              "selector": "src_added - src_deleted",
+              "text": "Sources",
+              "type": "number"
+            },
+            {
+              "selector": "test_added - test_deleted",
+              "text": "Tests",
+              "type": "number"
+            }
+          ]
         }
       ],
       "transformations": [
@@ -2488,7 +2673,14 @@
           "options": {
             "indexByName": {
               "Period": 0,
-              "Checks": 1
+              "Sources": 1,
+              "Tests": 2
+            },
+            "excludeByName": {
+              "src_added": true,
+              "src_deleted": true,
+              "test_added": true,
+              "test_deleted": true
             }
           }
         }
@@ -2496,6 +2688,7 @@
       "options": {
         "xField": "Period",
         "orientation": "vertical",
+        "stacking": "normal",
         "groupWidth": 0.75,
         "barWidth": 0.9,
         "showValue": "never",
@@ -2521,7 +2714,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Checks"
+              "options": "Sources"
             },
             "properties": [
               {
@@ -2533,120 +2726,36 @@
               },
               {
                 "id": "unit",
-                "value": "none"
+                "value": "short"
               }
             ]
-          }
-        ]
-      },
-      "id": 23,
-      "gridPos": {
-        "x": 0,
-        "y": 83,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "barchart",
-      "title": "LLVM commits with an AI-assistance trailer per year",
-      "datasource": {
-        "type": "yesoreyeram-infinity-datasource",
-        "uid": "metrics-csv"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "yesoreyeram-infinity-datasource",
-            "uid": "metrics-csv"
           },
-          "type": "csv",
-          "source": "url",
-          "parser": "backend",
-          "format": "table",
-          "url": "git/llvm_yearly.csv",
-          "url_options": {
-            "method": "GET",
-            "data": ""
-          },
-          "root_selector": "",
-          "columns": [
-            {
-              "selector": "year",
-              "text": "Period",
-              "type": "string"
-            },
-            {
-              "selector": "ai_disclosed",
-              "text": "Assisted-by / Co-authored-by AI",
-              "type": "number"
-            }
-          ],
-          "filters": []
-        }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "Period": 0,
-              "Assisted-by / Co-authored-by AI": 1
-            }
-          }
-        }
-      ],
-      "options": {
-        "xField": "Period",
-        "orientation": "vertical",
-        "groupWidth": 0.75,
-        "barWidth": 0.9,
-        "showValue": "never",
-        "xTickLabelSpacing": 60,
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "fillOpacity": 85,
-            "lineWidth": 0
-          }
-        },
-        "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "Assisted-by / Co-authored-by AI"
+              "options": "Tests"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#c98500"
+                  "fixedColor": "#d95926"
                 }
               },
               {
                 "id": "unit",
-                "value": "none"
+                "value": "short"
               }
             ]
           }
         ]
       },
-      "id": 24,
+      "description": "Sources: clang-tools-extra/clang-tidy (checks, core, tools). Tests: clang-tools-extra/test/clang-tidy and unittests/clang-tidy. Lines added minus lines deleted in C/C++ and Python files that month, from git diffs. Unlike the yearly chart this also counts blank and comment lines.",
+      "id": 23,
       "gridPos": {
         "x": 12,
-        "y": 83,
+        "y": 69,
         "w": 12,
         "h": 8
       }

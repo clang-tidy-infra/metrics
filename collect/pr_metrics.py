@@ -7,6 +7,10 @@ Definitions:
                     (approve / request changes / comment) on the PR.
   first response  - earliest review or comment by a human other than the author.
   core reviewer   - reviewed >= CORE_MIN PRs created in that year.
+  regular reviewer - reviewed >= REGULAR_MIN PRs created in the period (month,
+                    quarter or year); leaves out one-off reviews.
+  top-N share     - share of all (PR, reviewer) pairs taken by the N busiest
+                    reviewers, for each N in TOP_N.
 PRs are bucketed by creation date.
 
 Usage: python3 -m collect.pr_metrics
@@ -30,6 +34,9 @@ BOTS = {
     "dependabot",
 }
 CORE_MIN = 20
+REGULAR_MIN = 3
+# Keep in sync with TOP_N in grafana/make_dashboard.py.
+TOP_N = (1, 2, 3, 5, 10)
 
 
 def ts(s):
@@ -95,7 +102,7 @@ def bucket_rows(prs, key, start, now):
         reviewed = collections.Counter(r for p in ps for r in p["_reviewers"])
         core = [r for r, n in reviewed.items() if n >= CORE_MIN]
         slots = sum(reviewed.values())
-        top3 = sum(n for _, n in reviewed.most_common(3))
+        top = {n: sum(c for _, c in reviewed.most_common(n)) for n in TOP_N}
         resp_h = [
             (p["_first_response"] - p["_created"]).total_seconds() / 3600
             for p in ps
@@ -125,16 +132,25 @@ def bucket_rows(prs, key, start, now):
                 ),
                 "reviewers": len(reviewed),
                 "core_reviewers": len(core),
+                "regular_reviewers": sum(
+                    1 for n in reviewed.values() if n >= REGULAR_MIN
+                ),
                 "prs_per_core_reviewer": round(len(ps) / len(core), 1) if core else "",
-                "top3_review_share": round(top3 / slots, 2) if slots else "",
+                **{
+                    f"top{n}_review_share": round(top[n] / slots, 2) if slots else ""
+                    for n in TOP_N
+                },
                 "median_first_response_h": pct(resp_h, 0.5),
                 "p75_first_response_h": pct(resp_h, 0.75),
+                "p90_first_response_h": pct(resp_h, 0.9),
+                "p95_first_response_h": pct(resp_h, 0.95),
                 "pct_no_response_7d": (
                     round(100 * len(no_resp_7d) / len(old_enough)) if old_enough else ""
                 ),
                 "median_days_to_merge": pct(ttm, 0.5),
                 "p75_days_to_merge": pct(ttm, 0.75),
                 "p90_days_to_merge": pct(ttm, 0.9),
+                "p95_days_to_merge": pct(ttm, 0.95),
                 "pct_merged_by_other": (
                     round(
                         100
