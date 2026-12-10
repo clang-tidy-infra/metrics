@@ -1,0 +1,67 @@
+.PHONY: help activate update update-latest report dashboard lint format grafana-up grafana-local grafana-down
+
+help:
+	@echo "Available targets:"
+	@echo ""
+	@echo "  make activate      - Create venv and install dev dependencies"
+	@echo "  make update        - Collect all metrics at the pinned llvm-project revision"
+	@echo "  make update-latest - Move llvm-project to latest main, then collect"
+	@echo "  make report        - Rebuild report.html from data/"
+	@echo "  make lint          - Run linters"
+	@echo "  make format        - Format code"
+	@echo "  make dashboard     - Regenerate grafana/dashboards/*.json"
+	@echo "  make grafana-up    - Start Grafana reading data from GitHub (needs grafana/.env)"
+	@echo "  make grafana-local - Start Grafana reading the local data/ (admin/admin)"
+	@echo "  make grafana-down  - Stop Grafana"
+
+activate:
+	python3 -m venv venv
+	venv/bin/pip install --upgrade pip
+	venv/bin/pip install --group dev
+
+update:
+	scripts/update.sh
+
+update-latest:
+	scripts/update.sh --latest
+
+report:
+	python3 -m report.build
+
+dashboard:
+	python3 grafana/make_dashboard.py
+
+format:
+	venv/bin/black .
+
+lint:
+	@failed=""; \
+	output=$$(venv/bin/black --check --color . 2>&1) || { echo "$$output"; failed="$$failed black"; }; \
+	output=$$(venv/bin/yamllint -f colored -c .yamllint.yaml .github/ grafana/ 2>&1) || { echo "$$output"; failed="$$failed yamllint"; }; \
+	output=$$(venv/bin/shellcheck --wiki-link-count=0 --color=always scripts/*.sh grafana/*.sh 2>&1) || { echo "$$output"; failed="$$failed shellcheck"; }; \
+	output=$$(venv/bin/validate-pyproject pyproject.toml 2>&1) || { echo "$$output"; failed="$$failed validate-pyproject"; }; \
+	output=$$(FORCE_COLOR=1 venv/bin/ruff check . 2>&1) || { echo "$$output"; failed="$$failed ruff"; }; \
+	output=$$(venv/bin/mypy --color-output . 2>&1) || { echo "$$output"; failed="$$failed mypy"; }; \
+	output=$$(venv/bin/zizmor --color=always --no-online-audits .github/ 2>&1) || { echo "$$output"; failed="$$failed zizmor"; }; \
+	if [ -n "$$failed" ]; then \
+		echo "\nFAILED LINTERS:$$failed"; \
+		exit 1; \
+	else \
+		echo "All linters passed."; \
+	fi
+
+DOCKER_COMPOSE ?= docker compose
+COMPOSE = $(DOCKER_COMPOSE) -f grafana/docker-compose.yaml
+
+grafana-up:
+	$(COMPOSE) up -d
+
+grafana-local:
+	METRICS_DATA_URL=http://data/ METRICS_DATA_HOST=http://data METRICS_AUTH_METHOD=none \
+	GRAFANA_ADMIN_PASSWORD=$${GRAFANA_ADMIN_PASSWORD:-admin} \
+	$(COMPOSE) --profile local up -d
+
+# compose interpolates the whole file even for `down`.
+grafana-down:
+	GRAFANA_ADMIN_PASSWORD=$${GRAFANA_ADMIN_PASSWORD:-unused} \
+	$(COMPOSE) --profile local --profile https down

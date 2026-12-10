@@ -1,0 +1,109 @@
+# clang-tidy metrics
+
+Metrics for clang-tidy development in
+[llvm/llvm-project](https://github.com/llvm/llvm-project): code size, commits,
+contributors and pull request review load, from 2016 to today. A GitHub
+workflow refreshes the data every day; a Grafana dashboard shows it.
+
+## Layout
+
+```text
+.
+├── collect/                 # Data collection (python3 -m collect.<module>)
+│   ├── common.py            #   Paths and CSV helper
+│   ├── git_metrics.py       #   LOC, commits, authors from llvm-project history
+│   ├── fetch_prs.py         #   clang-tidy PRs from the GitHub GraphQL API
+│   └── pr_metrics.py        #   Review load from the fetched PRs
+├── data/
+│   ├── git/                 # From git history (committed daily)
+│   ├── prs/                 # From GitHub PRs (committed daily)
+│   └── raw/                 # Intermediate files (not committed)
+├── grafana/                 # Docker Compose, provisioning, dashboard
+├── report/                  # Standalone HTML report (python3 -m report.build)
+├── scripts/
+│   ├── setup_llvm.sh        # Prepare the llvm-project submodule
+│   └── update.sh            # Run the whole pipeline
+├── llvm-project/            # Submodule (see below)
+└── .github/workflows/update-metrics.yaml
+```
+
+## The llvm-project submodule
+
+The metrics need the whole history of llvm-project, but file contents only for
+the clang-tidy directories. A regular `git submodule update --init` would check
+out the entire monorepo, so do not clone this repository with `--recursive`.
+Instead run:
+
+```bash
+scripts/setup_llvm.sh            # check out the pinned revision (~1 GB, a few minutes)
+scripts/setup_llvm.sh --latest   # move to the latest llvm-project main
+```
+
+It makes a blobless clone with a sparse checkout and downloads file contents
+for clang-tidy paths with `git backfill`, which needs git 2.49 or newer.
+
+## Collecting the data
+
+```bash
+gh auth login              # collect.fetch_prs uses the GitHub API through gh
+make update                # or: make update-latest
+```
+
+The daily workflow does `make update-latest` and commits the submodule and
+`data/` together.
+
+| File | Content |
+|---|---|
+| `git/loc_yearly.csv` | Lines of C/C++ and Python code (sources, tests) and number of checks at each year end |
+| `git/yearly.csv`, `git/monthly.csv` | Commits, authors, new authors, review links, churn |
+| `git/llvm_yearly.csv` | Authors and commits of the whole monorepo, for comparison |
+| `git/commits.csv` | One row per commit touching clang-tidy code or tests |
+| `prs/yearly.csv`, `prs/quarterly.csv`, `prs/monthly.csv` | PR flow, response and merge times, reviewers |
+| `prs/backlog_monthly.csv`, `prs/backlog_daily.csv` | Open PRs at the end of each month or day |
+| `prs/prs.csv` | One row per PR |
+| `prs/reviewers.csv` | PRs reviewed per person per year |
+
+Definitions and caveats (what counts as a reviewer, how authors are matched in
+the SVN era, and so on) are in the module docstrings and at the bottom of the
+HTML report (`make report`, then open `report/report.html`).
+
+## Grafana
+
+The dashboard reads `data/**/*.csv` with the
+[Infinity](https://grafana.com/grafana/plugins/yesoreyeram-infinity-datasource/)
+datasource. No database is needed.
+
+Locally, against your `data/` (http://localhost:3000, admin/admin):
+
+```bash
+make grafana-local    # add DOCKER_COMPOSE=docker-compose if `docker compose` is missing
+make grafana-down
+```
+
+On a server, Grafana reads the CSVs from the `main` branch of this repository
+on GitHub:
+
+1. Install Docker Engine: https://docs.docker.com/engine/install/ubuntu/
+2. `cp grafana/.env.example grafana/.env` and set `GRAFANA_ADMIN_PASSWORD`.
+   If this repository is private, also set `METRICS_GITHUB_TOKEN` to a
+   fine-grained token with read-only access to its contents; if it is public,
+   set `METRICS_AUTH_METHOD=none` instead.
+3. `grafana/deploy.sh user@host`. Grafana then listens on `127.0.0.1:3000` of
+   the server; open it with `ssh -L 3000:localhost:3000 user@host`.
+4. For a public URL with HTTPS, point a DNS record at the server, set
+   `GRAFANA_DOMAIN` and `GRAFANA_ROOT_URL` in `.env`, open ports 80 and 443, and
+   run `grafana/deploy.sh user@host --https`.
+
+Anonymous visitors can view the dashboard (`GRAFANA_ANONYMOUS=true`). Set it to
+`false` to require a login.
+
+To change the dashboard, edit `grafana/make_dashboard.py` and run
+`make dashboard`; the JSON in `grafana/dashboards/` is generated.
+
+## Development
+
+```bash
+make activate   # venv/ with the linters
+make lint
+make format
+```
