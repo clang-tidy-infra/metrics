@@ -16,8 +16,7 @@ help:
 
 activate:
 	python3 -m venv venv
-	venv/bin/pip install --upgrade pip
-	venv/bin/pip install --group dev
+	venv/bin/pip install -e ".[dev]"
 
 update:
 	scripts/update.sh
@@ -42,7 +41,7 @@ lint:
 	output=$$(venv/bin/validate-pyproject pyproject.toml 2>&1) || { echo "$$output"; failed="$$failed validate-pyproject"; }; \
 	output=$$(FORCE_COLOR=1 venv/bin/ruff check . 2>&1) || { echo "$$output"; failed="$$failed ruff"; }; \
 	output=$$(venv/bin/mypy --color-output . 2>&1) || { echo "$$output"; failed="$$failed mypy"; }; \
-	output=$$(venv/bin/zizmor --color=always --no-online-audits .github/ 2>&1) || { echo "$$output"; failed="$$failed zizmor"; }; \
+	output=$$(venv/bin/zizmor --color=always --no-online-audits --config .zizmor.yml .github/ 2>&1) || { echo "$$output"; failed="$$failed zizmor"; }; \
 	if [ -n "$$failed" ]; then \
 		echo "\nFAILED LINTERS:$$failed"; \
 		exit 1; \

@@ -1,0 +1,11 @@
+ls:
+  .py: snake_case
+  .sh: snake_case
+  .yaml: kebab-case
+  .yml: kebab-case
+
+ignore:
+  - llvm-project
+  - venv
+  - .git
+  - clang_tidy_metrics.egg-info
