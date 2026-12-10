@@ -4829,3 +4829,4 @@ b5fdffa721e3,2026-12-07,zeyi xu,git+github-pr,245163,0,[clang-tidy] Fix llvmlibc
 ae6c45f2b916,2026-12-08,yousof selim,git+github-pr,248784,0,[clang] Don't crash in HasSideEffects on a result-dependent _Generic (#248784)
 fb06d6f66644,2026-12-08,mehdi amini,git+github-pr,222341,0,[CMake] Propagate generated headers through link dependencies (#222341)
 728795e4eccf,2026-12-09,david meng,git+github-pr,244978,0,[clang-tidy] Don't suggest removing [[maybe_unused]] variables in performance-unnecessary-copy-initialization (#244978)
+a697c1feaf98,2026-12-10,balázs benics,git+github-pr,250109,0,[clang-tidy] Preserve leading qualifiers in modernize-use-using (#250109)
