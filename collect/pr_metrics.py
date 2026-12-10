@@ -250,7 +250,7 @@ def reviewer_table(prs):
             row[f"{y}_reviewed"] = c[f"{y}_reviewed"]
             row[f"{y}_approved"] = c[f"{y}_approved"]
         rows.append(row)
-    rows.sort(key=lambda r: -r["total_reviewed"])
+    rows.sort(key=lambda r: (-r["total_reviewed"], r["reviewer"]))
     return rows
 
 
