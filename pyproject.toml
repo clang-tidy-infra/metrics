@@ -1,0 +1,47 @@
+[project]
+name = "clang-tidy-metrics"
+version = "0.1.0"
+description = "Metrics for clang-tidy development in llvm/llvm-project"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    {name = "Victor Baranov", email = "vbvictor@proton.me"},
+]
+# The collection scripts use only the standard library, git and gh.
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "black==26.10.1",
+    "shellcheck-py==0.11.0.1",
+    "validate-pyproject[all]==0.27",
+    "yamllint==1.38.0",
+    "ruff==0.17.4",
+    "mypy==2.4.1",
+    "zizmor==1.30.1",
+]
+
+[tool.black]
+line-length = 88
+target-version = ["py310"]
+extend-exclude = "/(llvm-project|venv)/"
+
+[tool.ruff]
+target-version = "py310"
+lint.ignore = [
+    "E501", # ignore formatting, use black
+    "I001", # ignore imports, use black
+]
+exclude = [
+    "llvm-project",
+    "venv",
+]
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_configs = true
+exclude = [
+    "llvm-project",
+    "venv",
+]
