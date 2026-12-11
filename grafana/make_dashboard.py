@@ -163,13 +163,40 @@ def legend():
     return {"displayMode": "list", "placement": "bottom", "showLegend": True}
 
 
-def stat(title, csv, column, unit="none", description=""):
+def in_time_range():
+    """Keeps the rows whose Time is inside the dashboard time range. Time
+    series panels only clip the axis; stat panels reduce every row they get,
+    so they need this to follow the time picker."""
+    return {
+        "id": "filterByValue",
+        "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+                {
+                    "fieldName": "Time",
+                    "config": {"id": op, "options": {"value": bound}},
+                }
+                for op, bound in [
+                    ("greaterOrEqual", "${__from}"),
+                    ("lowerOrEqual", "${__to}"),
+                ]
+            ],
+        },
+    }
+
+
+def stat(title, csv, time_col, column, unit="none", description=""):
+    """The last value in the time range, with a sparkline over the range."""
     return {
         "type": "stat",
         "title": title,
         "description": description,
         "datasource": DS,
-        "targets": [query(csv, [(column, title, "number")])],
+        "targets": [
+            query(csv, [(time_col, "Time", "timestamp"), (column, title, "number")])
+        ],
+        "transformations": [in_time_range()],
         "options": {
             "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
             "colorMode": "none",
@@ -186,6 +213,40 @@ def stat(title, csv, column, unit="none", description=""):
             "overrides": [],
         },
     }
+
+
+def year_stat(title, column, unit="none", description=""):
+    """The value for the last year in the time range from prs/yearly.csv, with
+    the year shown above it. The year comes from the row itself: putting
+    ${__to:date:YYYY} in the title would format the date in the browser's
+    time zone, so a range ending on 31 Dec UTC shows the next year east of
+    UTC."""
+    panel = stat(title, "prs/yearly.csv", "date", column, unit, description)
+    # A string field in the row names the value in "all values" mode.
+    panel["targets"][0]["columns"].insert(
+        1, {"selector": "period", "text": "Year", "type": "string"}
+    )
+    panel["transformations"].append(
+        {"id": "sortBy", "options": {"sort": [{"field": "Time", "desc": True}]}}
+    )
+    panel["options"].update(
+        reduceOptions={
+            "values": True,
+            "limit": 1,
+            "fields": f"/^{re.escape(title)}$/",
+            "calcs": [],
+        },
+        graphMode="none",
+        textMode="value_and_name",
+    )
+    # Otherwise a percent unit turns the year 2025 into 202500%.
+    panel["fieldConfig"]["overrides"].append(
+        {
+            "matcher": {"id": "byName", "options": "Year"},
+            "properties": [{"id": "unit", "value": "string"}],
+        }
+    )
+    return panel
 
 
 def timeseries(
@@ -206,6 +267,10 @@ def timeseries(
     the series named in `lines` are still drawn as unstacked lines."""
     custom = {
         "drawStyle": "bars" if bars else "line",
+        # Rows are dated on the 1st of the month: draw each bar over its
+        # month, not centered on its first day, so a range ending on 31 Dec
+        # shows no half bar of January.
+        "barAlignment": 1,
         "lineWidth": 2,
         "fillOpacity": 60 if bars else fill,
         "pointSize": 4,
@@ -237,7 +302,9 @@ def timeseries(
         "targets": [series_query(csv, (time_col, "Time", "timestamp"), series, inputs)],
         "transformations": [
             organize(["Time"] + [n for n, _ in series.values()], inputs)
-        ],
+        ]
+        # The next month's bar starts on the range end and would show a sliver.
+        + ([in_time_range()] if bars else []),
         "options": {
             "legend": legend(),
             "tooltip": {"mode": "multi", "sort": "none"},
@@ -347,36 +414,36 @@ CLANG_TIDY_PATHS = (
 def dashboard():
     L = Layout()
     L.row("Review queue")
-    for title, csv, col, unit, desc in [
-        ("Open PRs", "prs/backlog_daily.csv", "open", "none", "Including drafts."),
-        (
-            "Open longer than 30 days",
-            "prs/backlog_daily.csv",
-            "open_older_30d",
-            "none",
-            "",
-        ),
-        ("Open, never reviewed", "prs/backlog_daily.csv", "open_no_review", "none", ""),
-        ("PRs opened this year", "prs/yearly.csv", "opened", "none", ""),
+    for title, col, desc in [
+        ("Open PRs", "open", "Including drafts."),
+        ("Open longer than 30 days", "open_older_30d", ""),
+        ("Open, never reviewed", "open_no_review", ""),
+    ]:
+        desc = f"At the end of the time range. {desc}".strip()
+        L.add(stat(title, "prs/backlog_daily.csv", "at", col, description=desc), 4, 4)
+    for title, col, unit, desc in [
+        ("PRs opened", "opened", "none", ""),
         (
             "Active reviewers",
-            "prs/yearly.csv",
             "core_reviewers",
             "none",
-            "Reviewed at least 20 PRs opened this year.",
+            "People who reviewed at least 20 PRs opened that year.",
         ),
         (
             "Top-3 review share",
-            "prs/yearly.csv",
             "top3_review_share",
             "percentunit",
             (
-                "Share of all (PR, reviewer) pairs this year taken by the three "
+                "Share of all (PR, reviewer) pairs that year taken by the three "
                 "busiest reviewers. Other N: see the review-share panel below."
             ),
         ),
     ]:
-        L.add(stat(title, csv, col, unit, desc), 4, 4)
+        desc = (
+            "For the last calendar year in the time range, so far if it is "
+            f"the current one. {desc}"
+        )
+        L.add(year_stat(title, col, unit, desc.strip()), 4, 4)
     L.add(
         timeseries(
             "Open PRs at the end of each day",
@@ -392,15 +459,16 @@ def dashboard():
         9,
     )
     L.add(
-        barchart(
+        timeseries(
             "PRs opened each month: merged, closed or still open now",
             "prs/monthly.csv",
-            "period",
+            "date",
             {
                 "merged": ("Merged", BLUE),
                 "closed_unmerged": ("Closed without merge", ORANGE),
                 "still_open": ("Still open", YELLOW),
             },
+            bars=True,
             stack=True,
             description="The bar height is how many PRs were opened that month. "
             "The colors split those same PRs by what happened to them as of "
@@ -504,7 +572,9 @@ def dashboard():
     # Last in the section, below the charts.
     L.add(reviewers_table(), 24, 12)
 
-    L.row("Contributors and code")
+    # Yearly git history from 2016 on: these charts ignore the time range, which
+    # would otherwise cut them to the PR era.
+    L.row("Contributors and code: all years since 2016, whatever the time range")
     L.add(
         barchart(
             "clang-tidy commit authors per year",

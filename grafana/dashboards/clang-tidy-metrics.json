@@ -70,7 +70,7 @@
     {
       "type": "stat",
       "title": "Open PRs",
-      "description": "Including drafts.",
+      "description": "At the end of the time range. Including drafts.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -94,12 +94,46 @@
           "root_selector": "",
           "columns": [
             {
+              "selector": "at",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
               "selector": "open",
               "text": "Open PRs",
               "type": "number"
             }
           ],
           "filters": []
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": "${__from}"
+                  }
+                }
+              },
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "lowerOrEqual",
+                  "options": {
+                    "value": "${__to}"
+                  }
+                }
+              }
+            ]
+          }
         }
       ],
       "options": {
@@ -137,7 +171,7 @@
     {
       "type": "stat",
       "title": "Open longer than 30 days",
-      "description": "",
+      "description": "At the end of the time range.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -161,12 +195,46 @@
           "root_selector": "",
           "columns": [
             {
+              "selector": "at",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
               "selector": "open_older_30d",
               "text": "Open longer than 30 days",
               "type": "number"
             }
           ],
           "filters": []
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": "${__from}"
+                  }
+                }
+              },
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "lowerOrEqual",
+                  "options": {
+                    "value": "${__to}"
+                  }
+                }
+              }
+            ]
+          }
         }
       ],
       "options": {
@@ -204,7 +272,7 @@
     {
       "type": "stat",
       "title": "Open, never reviewed",
-      "description": "",
+      "description": "At the end of the time range.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -228,12 +296,46 @@
           "root_selector": "",
           "columns": [
             {
+              "selector": "at",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
               "selector": "open_no_review",
               "text": "Open, never reviewed",
               "type": "number"
             }
           ],
           "filters": []
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": "${__from}"
+                  }
+                }
+              },
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "lowerOrEqual",
+                  "options": {
+                    "value": "${__to}"
+                  }
+                }
+              }
+            ]
+          }
         }
       ],
       "options": {
@@ -270,8 +372,8 @@
     },
     {
       "type": "stat",
-      "title": "PRs opened this year",
-      "description": "",
+      "title": "PRs opened",
+      "description": "For the last calendar year in the time range, so far if it is the current one.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -295,25 +397,74 @@
           "root_selector": "",
           "columns": [
             {
+              "selector": "date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "period",
+              "text": "Year",
+              "type": "string"
+            },
+            {
               "selector": "opened",
-              "text": "PRs opened this year",
+              "text": "PRs opened",
               "type": "number"
             }
           ],
           "filters": []
         }
       ],
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": "${__from}"
+                  }
+                }
+              },
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "lowerOrEqual",
+                  "options": {
+                    "value": "${__to}"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
       "options": {
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+          "values": true,
+          "limit": 1,
+          "fields": "/^PRs\\ opened$/",
+          "calcs": []
         },
         "colorMode": "none",
-        "graphMode": "area",
-        "textMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
         "justifyMode": "center"
       },
       "fieldConfig": {
@@ -325,7 +476,20 @@
             "fixedColor": "#3987e5"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Year"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "string"
+              }
+            ]
+          }
+        ]
       },
       "id": 5,
       "gridPos": {
@@ -338,7 +502,7 @@
     {
       "type": "stat",
       "title": "Active reviewers",
-      "description": "Reviewed at least 20 PRs opened this year.",
+      "description": "For the last calendar year in the time range, so far if it is the current one. People who reviewed at least 20 PRs opened that year.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -362,6 +526,16 @@
           "root_selector": "",
           "columns": [
             {
+              "selector": "date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "period",
+              "text": "Year",
+              "type": "string"
+            },
+            {
               "selector": "core_reviewers",
               "text": "Active reviewers",
               "type": "number"
@@ -370,17 +544,56 @@
           "filters": []
         }
       ],
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": "${__from}"
+                  }
+                }
+              },
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "lowerOrEqual",
+                  "options": {
+                    "value": "${__to}"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
       "options": {
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+          "values": true,
+          "limit": 1,
+          "fields": "/^Active\\ reviewers$/",
+          "calcs": []
         },
         "colorMode": "none",
-        "graphMode": "area",
-        "textMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
         "justifyMode": "center"
       },
       "fieldConfig": {
@@ -392,7 +605,20 @@
             "fixedColor": "#3987e5"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Year"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "string"
+              }
+            ]
+          }
+        ]
       },
       "id": 6,
       "gridPos": {
@@ -405,7 +631,7 @@
     {
       "type": "stat",
       "title": "Top-3 review share",
-      "description": "Share of all (PR, reviewer) pairs this year taken by the three busiest reviewers. Other N: see the review-share panel below.",
+      "description": "For the last calendar year in the time range, so far if it is the current one. Share of all (PR, reviewer) pairs that year taken by the three busiest reviewers. Other N: see the review-share panel below.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -429,6 +655,16 @@
           "root_selector": "",
           "columns": [
             {
+              "selector": "date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "period",
+              "text": "Year",
+              "type": "string"
+            },
+            {
               "selector": "top3_review_share",
               "text": "Top-3 review share",
               "type": "number"
@@ -437,17 +673,56 @@
           "filters": []
         }
       ],
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": "${__from}"
+                  }
+                }
+              },
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "lowerOrEqual",
+                  "options": {
+                    "value": "${__to}"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
       "options": {
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+          "values": true,
+          "limit": 1,
+          "fields": "/^Top\\-3\\ review\\ share$/",
+          "calcs": []
         },
         "colorMode": "none",
-        "graphMode": "area",
-        "textMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
         "justifyMode": "center"
       },
       "fieldConfig": {
@@ -459,7 +734,20 @@
             "fixedColor": "#3987e5"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Year"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "string"
+              }
+            ]
+          }
+        ]
       },
       "id": 7,
       "gridPos": {
@@ -548,6 +836,7 @@
           "unit": "none",
           "custom": {
             "drawStyle": "line",
+            "barAlignment": 1,
             "lineWidth": 2,
             "fillOpacity": 8,
             "pointSize": 4,
@@ -623,7 +912,7 @@
       }
     },
     {
-      "type": "barchart",
+      "type": "timeseries",
       "title": "PRs opened each month: merged, closed or still open now",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
@@ -648,9 +937,9 @@
           "root_selector": "",
           "columns": [
             {
-              "selector": "period",
-              "text": "Period",
-              "type": "string"
+              "selector": "date",
+              "text": "Time",
+              "type": "timestamp"
             },
             {
               "selector": "merged",
@@ -676,23 +965,43 @@
           "id": "organize",
           "options": {
             "indexByName": {
-              "Period": 0,
+              "Time": 0,
               "Merged": 1,
               "Closed without merge": 2,
               "Still open": 3
             },
             "excludeByName": {}
           }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": "${__from}"
+                  }
+                }
+              },
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "lowerOrEqual",
+                  "options": {
+                    "value": "${__to}"
+                  }
+                }
+              }
+            ]
+          }
         }
       ],
       "options": {
-        "xField": "Period",
-        "orientation": "vertical",
-        "stacking": "normal",
-        "groupWidth": 0.75,
-        "barWidth": 0.9,
-        "showValue": "never",
-        "xTickLabelSpacing": 60,
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
@@ -705,9 +1014,26 @@
       },
       "fieldConfig": {
         "defaults": {
+          "unit": "none",
           "custom": {
-            "fillOpacity": 85,
-            "lineWidth": 0
+            "drawStyle": "bars",
+            "barAlignment": 1,
+            "lineWidth": 2,
+            "fillOpacity": 60,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
           }
         },
         "overrides": [
@@ -723,10 +1049,6 @@
                   "mode": "fixed",
                   "fixedColor": "#3987e5"
                 }
-              },
-              {
-                "id": "unit",
-                "value": "none"
               }
             ]
           },
@@ -742,10 +1064,6 @@
                   "mode": "fixed",
                   "fixedColor": "#d95926"
                 }
-              },
-              {
-                "id": "unit",
-                "value": "none"
               }
             ]
           },
@@ -761,10 +1079,6 @@
                   "mode": "fixed",
                   "fixedColor": "#c98500"
                 }
-              },
-              {
-                "id": "unit",
-                "value": "none"
               }
             ]
           }
@@ -864,6 +1178,7 @@
           "unit": "h",
           "custom": {
             "drawStyle": "line",
+            "barAlignment": 1,
             "lineWidth": 2,
             "fillOpacity": 0,
             "pointSize": 4,
@@ -1041,6 +1356,7 @@
           "unit": "d",
           "custom": {
             "drawStyle": "line",
+            "barAlignment": 1,
             "lineWidth": 2,
             "fillOpacity": 0,
             "pointSize": 4,
@@ -1182,6 +1498,33 @@
             },
             "excludeByName": {}
           }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": "${__from}"
+                  }
+                }
+              },
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "lowerOrEqual",
+                  "options": {
+                    "value": "${__to}"
+                  }
+                }
+              }
+            ]
+          }
         }
       ],
       "options": {
@@ -1200,6 +1543,7 @@
           "unit": "percent",
           "custom": {
             "drawStyle": "bars",
+            "barAlignment": 1,
             "lineWidth": 2,
             "fillOpacity": 60,
             "pointSize": 4,
@@ -1334,6 +1678,33 @@
               "new_pr_authors": true
             }
           }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": "${__from}"
+                  }
+                }
+              },
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "lowerOrEqual",
+                  "options": {
+                    "value": "${__to}"
+                  }
+                }
+              }
+            ]
+          }
         }
       ],
       "options": {
@@ -1352,6 +1723,7 @@
           "unit": "none",
           "custom": {
             "drawStyle": "bars",
+            "barAlignment": 1,
             "lineWidth": 2,
             "fillOpacity": 60,
             "pointSize": 4,
@@ -1578,6 +1950,7 @@
           "unit": "percent",
           "custom": {
             "drawStyle": "line",
+            "barAlignment": 1,
             "lineWidth": 2,
             "fillOpacity": 0,
             "pointSize": 4,
@@ -1871,7 +2244,7 @@
     },
     {
       "type": "row",
-      "title": "Contributors and code",
+      "title": "Contributors and code: all years since 2016, whatever the time range",
       "collapsed": false,
       "panels": [],
       "id": 17,
