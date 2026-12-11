@@ -15,7 +15,30 @@
     "from": "2023-09-01T00:00:00.000Z",
     "to": "now"
   },
-  "timepicker": {},
+  "timepicker": {
+    "quick_ranges": [
+      {
+        "display": "All PR data (since Sep 2023)",
+        "from": "2023-09-01T00:00:00.000Z",
+        "to": "now"
+      },
+      {
+        "display": "Last 2 years",
+        "from": "now-2y",
+        "to": "now"
+      },
+      {
+        "display": "Last 1 year",
+        "from": "now-1y",
+        "to": "now"
+      },
+      {
+        "display": "Previous year",
+        "from": "now-1y/y",
+        "to": "now-1y/y"
+      }
+    ]
+  },
   "templating": {
     "list": []
   },
@@ -1267,7 +1290,7 @@
             },
             {
               "selector": "regular_reviewers",
-              "text": "Reviewers (3+ PRs)",
+              "text": "Reviewers (3+ PRs reviewed per month)",
               "type": "number"
             },
             {
@@ -1285,12 +1308,12 @@
           "computed_columns": [
             {
               "selector": "pr_authors - new_pr_authors",
-              "text": "Returning authors",
+              "text": "Repeat PR authors",
               "type": "number"
             },
             {
               "selector": "new_pr_authors",
-              "text": "New authors (first PR)",
+              "text": "First PR authors",
               "type": "number"
             }
           ]
@@ -1302,9 +1325,9 @@
           "options": {
             "indexByName": {
               "Time": 0,
-              "Returning authors": 1,
-              "New authors (first PR)": 2,
-              "Reviewers (3+ PRs)": 3
+              "Repeat PR authors": 1,
+              "First PR authors": 2,
+              "Reviewers (3+ PRs reviewed per month)": 3
             },
             "excludeByName": {
               "pr_authors": true,
@@ -1351,7 +1374,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Returning authors"
+              "options": "Repeat PR authors"
             },
             "properties": [
               {
@@ -1366,7 +1389,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "New authors (first PR)"
+              "options": "First PR authors"
             },
             "properties": [
               {
@@ -1381,7 +1404,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Reviewers (3+ PRs)"
+              "options": "Reviewers (3+ PRs reviewed per month)"
             },
             "properties": [
               {
@@ -1396,7 +1419,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Reviewers (3+ PRs)"
+              "options": "Reviewers (3+ PRs reviewed per month)"
             },
             "properties": [
               {
@@ -1904,12 +1927,12 @@
           "computed_columns": [
             {
               "selector": "authors - new_authors",
-              "text": "Returning authors",
+              "text": "Repeat commit authors",
               "type": "number"
             },
             {
               "selector": "new_authors",
-              "text": "New authors (first commit)",
+              "text": "First commit authors",
               "type": "number"
             }
           ]
@@ -1921,8 +1944,8 @@
           "options": {
             "indexByName": {
               "Period": 0,
-              "Returning authors": 1,
-              "New authors (first commit)": 2
+              "Repeat commit authors": 1,
+              "First commit authors": 2
             },
             "excludeByName": {
               "authors": true,
@@ -1960,7 +1983,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Returning authors"
+              "options": "Repeat commit authors"
             },
             "properties": [
               {
@@ -1979,7 +2002,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "New authors (first commit)"
+              "options": "First commit authors"
             },
             "properties": [
               {
@@ -1997,7 +2020,7 @@
           }
         ]
       },
-      "description": "People with at least one commit to clang-tidy code or tests that year, bots excluded. New: their first clang-tidy commit was that year. In the SVN era the author is taken from 'Patch by' lines when present.",
+      "description": "People with at least one commit to clang-tidy code or tests that year, bots excluded. First commit authors: their first clang-tidy commit was that year. In the SVN era the author is taken from 'Patch by' lines when present.",
       "id": 18,
       "gridPos": {
         "x": 0,
@@ -2501,12 +2524,12 @@
             },
             {
               "selector": "src_code",
-              "text": "Sources",
+              "text": "Source LOC",
               "type": "number"
             },
             {
               "selector": "test_code",
-              "text": "Tests",
+              "text": "Test LOC",
               "type": "number"
             }
           ],
@@ -2519,8 +2542,8 @@
           "options": {
             "indexByName": {
               "Period": 0,
-              "Sources": 1,
-              "Tests": 2
+              "Source LOC": 1,
+              "Test LOC": 2
             },
             "excludeByName": {}
           }
@@ -2555,7 +2578,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Sources"
+              "options": "Source LOC"
             },
             "properties": [
               {
@@ -2574,7 +2597,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Tests"
+              "options": "Test LOC"
             },
             "properties": [
               {
@@ -2656,12 +2679,12 @@
           "computed_columns": [
             {
               "selector": "src_added - src_deleted",
-              "text": "Sources",
+              "text": "Source LOC",
               "type": "number"
             },
             {
               "selector": "test_added - test_deleted",
-              "text": "Tests",
+              "text": "Test LOC",
               "type": "number"
             }
           ]
@@ -2673,8 +2696,8 @@
           "options": {
             "indexByName": {
               "Period": 0,
-              "Sources": 1,
-              "Tests": 2
+              "Source LOC": 1,
+              "Test LOC": 2
             },
             "excludeByName": {
               "src_added": true,
@@ -2714,7 +2737,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Sources"
+              "options": "Source LOC"
             },
             "properties": [
               {
@@ -2733,7 +2756,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Tests"
+              "options": "Test LOC"
             },
             "properties": [
               {

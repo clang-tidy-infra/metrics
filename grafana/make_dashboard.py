@@ -14,6 +14,16 @@ import re
 DS = {"type": "yesoreyeram-infinity-datasource", "uid": "metrics-csv"}
 BLUE, ORANGE, AQUA, YELLOW = "#3987e5", "#d95926", "#199e70", "#c98500"
 FIRST_PR_YEAR = 2023
+# The time series hold monthly or daily PR data from here on.
+PR_DATA_START = "2023-09-01T00:00:00.000Z"
+# The only ranges the time picker offers: with monthly points, anything
+# shorter than a year shows a handful of points or bars.
+QUICK_RANGES = [
+    {"display": "All PR data (since Sep 2023)", "from": PR_DATA_START, "to": "now"},
+    {"display": "Last 2 years", "from": "now-2y", "to": "now"},
+    {"display": "Last 1 year", "from": "now-1y", "to": "now"},
+    {"display": "Previous year", "from": "now-1y/y", "to": "now-1y/y"},
+]
 # Reviewer table columns are per year; years without data stay hidden.
 REVIEW_YEARS = list(range(FIRST_PR_YEAR, 2031))
 # One line per top-N review share; keep in sync with TOP_N in
@@ -325,6 +335,7 @@ RESPONSE = (
     "author, bots excluded; it does not have to come from a reviewer with "
     "commit access."
 )
+REGULAR_REVIEWERS = "Reviewers (3+ PRs reviewed per month)"
 SNAPSHOT = "At the end of each year; the current year shows today's value."
 # Matches SRC_PATHS and TEST_PATHS in collect/git_metrics.py.
 CLANG_TIDY_PATHS = (
@@ -359,8 +370,10 @@ def dashboard():
             "prs/yearly.csv",
             "top3_review_share",
             "percentunit",
-            "Share of all (PR, reviewer) pairs this year taken by the three "
-            "busiest reviewers. Other N: see the review-share panel below.",
+            (
+                "Share of all (PR, reviewer) pairs this year taken by the three "
+                "busiest reviewers. Other N: see the review-share panel below."
+            ),
         ),
     ]:
         L.add(stat(title, csv, col, unit, desc), 4, 4)
@@ -448,13 +461,13 @@ def dashboard():
             "prs/monthly.csv",
             "date",
             {
-                "pr_authors - new_pr_authors": ("Returning authors", BLUE),
-                "new_pr_authors": ("New authors (first PR)", ORANGE),
-                "regular_reviewers": ("Reviewers (3+ PRs)", AQUA),
+                "pr_authors - new_pr_authors": ("Repeat PR authors", BLUE),
+                "new_pr_authors": ("First PR authors", ORANGE),
+                "regular_reviewers": (REGULAR_REVIEWERS, AQUA),
             },
             bars=True,
             stack=True,
-            lines=["Reviewers (3+ PRs)"],
+            lines=[REGULAR_REVIEWERS],
             inputs=["pr_authors", "new_pr_authors"],
             description="Bars: people who opened a clang-tidy PR that month, "
             "split by whether it was their first one. PR data starts in "
@@ -498,14 +511,14 @@ def dashboard():
             "git/yearly.csv",
             "period",
             {
-                "authors - new_authors": ("Returning authors", BLUE),
-                "new_authors": ("New authors (first commit)", ORANGE),
+                "authors - new_authors": ("Repeat commit authors", BLUE),
+                "new_authors": ("First commit authors", ORANGE),
             },
             stack=True,
             inputs=["authors", "new_authors"],
             description="People with at least one commit to clang-tidy code or "
-            "tests that year, bots excluded. New: their first clang-tidy "
-            "commit was that year. In the SVN era the author is taken from "
+            "tests that year, bots excluded. First commit authors: their first "
+            "clang-tidy commit was that year. In the SVN era the author is taken from "
             "'Patch by' lines when present.",
         ),
         12,
@@ -571,7 +584,7 @@ def dashboard():
             "clang-tidy lines of code",
             "git/loc_yearly.csv",
             "year",
-            {"src_code": ("Sources", BLUE), "test_code": ("Tests", ORANGE)},
+            {"src_code": ("Source LOC", BLUE), "test_code": ("Test LOC", ORANGE)},
             unit="short",
             stack=True,
             description="All of clang-tidy: the bar height is sources plus "
@@ -587,8 +600,8 @@ def dashboard():
             "git/monthly.csv",
             "period",
             {
-                "src_added - src_deleted": ("Sources", BLUE),
-                "test_added - test_deleted": ("Tests", ORANGE),
+                "src_added - src_deleted": ("Source LOC", BLUE),
+                "test_added - test_deleted": ("Test LOC", ORANGE),
             },
             unit="short",
             stack=True,
@@ -611,8 +624,8 @@ def dashboard():
         "graphTooltip": 1,
         "schemaVersion": 41,
         "refresh": "",
-        "time": {"from": "2023-09-01T00:00:00.000Z", "to": "now"},
-        "timepicker": {},
+        "time": {"from": PR_DATA_START, "to": "now"},
+        "timepicker": {"quick_ranges": QUICK_RANGES},
         "templating": {"list": []},
         "annotations": {"list": []},
         "links": [
