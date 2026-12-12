@@ -77,9 +77,10 @@ HTML report (`make report`, then open `report/report.html`).
 
 ## Grafana
 
-The dashboard reads `data/**/*.csv` with the
+The dashboard reads `data/git/*.csv` and `data/prs/*.csv` with the
 [Infinity](https://grafana.com/grafana/plugins/yesoreyeram-infinity-datasource/)
-datasource. No database is needed.
+datasource. No database is needed: `data/` is mounted into the Grafana
+container, which serves the files to itself.
 
 Locally, against your `data/` (http://localhost:3000, admin/admin):
 
@@ -88,14 +89,10 @@ make grafana-local    # add DOCKER_COMPOSE=docker-compose if `docker compose` is
 make grafana-down
 ```
 
-On a server, Grafana reads the CSVs from the `main` branch of this repository
-on GitHub:
+On a server:
 
 1. Install Docker Engine: https://docs.docker.com/engine/install/ubuntu/
 2. `cp grafana/.env.example grafana/.env` and set `GRAFANA_ADMIN_PASSWORD`.
-   If this repository is private, also set `METRICS_GITHUB_TOKEN` to a
-   fine-grained token with read-only access to its contents; if it is public,
-   set `METRICS_AUTH_METHOD=none` instead.
 3. `make deploy HOST=user@host` (or `grafana/deploy.sh user@host`). Grafana
    then listens on `127.0.0.1:3000` of the server; open it with
    `ssh -L 3000:localhost:3000 user@host`.
@@ -103,10 +100,18 @@ on GitHub:
    `GRAFANA_DOMAIN` and `GRAFANA_ROOT_URL` in `.env`, open ports 80 and 443, and
    run `grafana/deploy.sh user@host --https`.
 
-The first deploy uploads `grafana/.env`; later deploys never overwrite the
-server's copy, so change settings in `~/clang-tidy-metrics-grafana/.env` on
-the server. Run `make deploy HOST=user@host` again after changing anything in
-`grafana/`. Data needs no deploy: the dashboard reads the CSVs from GitHub.
+A deploy copies `grafana/` and the CSVs to `~/clang-tidy-metrics` on the
+server, laid out as in this repository, and the dashboard shows the copied data
+right away. The first deploy uploads `grafana/.env`; later deploys never
+overwrite the server's copy, so change settings in
+`~/clang-tidy-metrics/grafana/.env` on the server.
+
+`.github/workflows/deploy-grafana.yaml` deploys on every push to `main` that
+changes `grafana/` or the data, and after each daily metrics update. It needs
+the repository secrets `DEPLOY_HOST` (`user@host`), `DEPLOY_KNOWN_HOSTS` (the
+server's line from `~/.ssh/known_hosts`) and `DEPLOY_SSH_KEY` (a private key
+used only for deploys, whose public key is in the server's
+`~/.ssh/authorized_keys`).
 
 Anonymous visitors can view the dashboard (`GRAFANA_ANONYMOUS=true`). Set it to
 `false` to require a login.

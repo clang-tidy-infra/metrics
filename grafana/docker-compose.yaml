@@ -1,9 +1,6 @@
-# Grafana with the Infinity datasource reading the CSVs in data/.
-#
-# Server:  CSVs come from raw.githubusercontent.com with a read-only token
-#          (METRICS_DATA_URL, METRICS_GITHUB_TOKEN in .env).
-# Local:   `--profile local` also starts nginx serving ../data, set
-#          METRICS_DATA_URL=http://data/ in .env.
+# Grafana with the Infinity datasource reading the CSVs in ../data. Grafana
+# serves them itself from /public/metrics-data, so they are plain files next to
+# it: the repository checkout locally, a copy made by deploy.sh on a server.
 # HTTPS:   `--profile https` puts Caddy with automatic TLS in front of Grafana,
 #          set GRAFANA_DOMAIN in .env and open ports 80/443.
 name: clang-tidy-metrics
@@ -23,20 +20,11 @@ services:
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/clang-tidy-metrics.json
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_NEWS_NEWS_FEED_ENABLED: "false"
-      METRICS_DATA_URL: ${METRICS_DATA_URL:-https://raw.githubusercontent.com/clang-tidy-infra/metrics/main/data/}
-      METRICS_DATA_HOST: ${METRICS_DATA_HOST:-https://raw.githubusercontent.com}
-      METRICS_AUTH_METHOD: ${METRICS_AUTH_METHOD:-bearerToken}
-      METRICS_GITHUB_TOKEN: ${METRICS_GITHUB_TOKEN:-}
     volumes:
       - ./provisioning:/etc/grafana/provisioning:ro
       - ./dashboards:/var/lib/grafana/dashboards:ro
+      - ../data:/usr/share/grafana/public/metrics-data:ro
       - grafana-data:/var/lib/grafana
-
-  data:
-    profiles: [local]
-    image: nginx:1.29-alpine
-    volumes:
-      - ../data:/usr/share/nginx/html:ro
 
   caddy:
     profiles: [https]

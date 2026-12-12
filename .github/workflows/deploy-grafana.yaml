@@ -1,7 +1,9 @@
 name: Deploy Grafana
 
-# Runs grafana/deploy.sh against the server on every change to grafana/ in
-# main. Data commits need no deploy: the dashboard reads the CSVs from GitHub.
+# Runs grafana/deploy.sh against the server, which copies grafana/ and the
+# CSVs in data/. Triggered by pushes to main that change either, and called by
+# Update Metrics after its daily commit: pushes made with GITHUB_TOKEN start no
+# workflows on their own.
 #
 # Secrets:
 #   DEPLOY_HOST         user@host of the server
@@ -15,14 +17,20 @@ on:
       - main
     paths:
       - 'grafana/**'
+      - 'data/git/**'
+      - 'data/prs/**'
       - '.github/workflows/deploy-grafana.yaml'
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      DEPLOY_HOST:
+        required: true
+      DEPLOY_KNOWN_HOSTS:
+        required: true
+      DEPLOY_SSH_KEY:
+        required: true
 
 permissions: {}
-
-concurrency:
-  group: deploy-grafana
-  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -30,10 +38,16 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    concurrency:
+      group: deploy-grafana
+      cancel-in-progress: false
 
     steps:
+      # The tip of main, not the triggering commit: when called by Update
+      # Metrics, its data commit is newer than the commit the run started at.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           persist-credentials: false
 
       - name: Set up SSH

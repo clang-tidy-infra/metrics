@@ -6,11 +6,11 @@ datasources:
     type: yesoreyeram-infinity-datasource
     isDefault: true
     editable: false
-    # Queries use paths relative to this base URL (data/*.csv of this repo).
-    url: $METRICS_DATA_URL
+    # Queries use paths relative to this base URL. Grafana serves ../data
+    # there itself (see docker-compose.yaml), so every query reads a local
+    # file and nothing goes to GitHub.
+    url: http://localhost:3000/public/metrics-data/
     jsonData:
-      auth_method: $METRICS_AUTH_METHOD
+      auth_method: none
       allowedHosts:
-        - $METRICS_DATA_HOST
-    secureJsonData:
-      bearerToken: $METRICS_GITHUB_TOKEN
+        - http://localhost:3000

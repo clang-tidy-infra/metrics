@@ -85,3 +85,15 @@ jobs:
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git pull --rebase
           git push
+
+  # Copies the new data to the server. A separate job, so that a failed deploy
+  # (the server is down) does not fail the data update itself.
+  deploy:
+    needs: update
+    permissions:
+      contents: read
+    uses: $/.github/workflows/deploy-grafana.yaml
+    secrets:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
