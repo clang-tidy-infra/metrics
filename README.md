@@ -96,11 +96,17 @@ on GitHub:
    If this repository is private, also set `METRICS_GITHUB_TOKEN` to a
    fine-grained token with read-only access to its contents; if it is public,
    set `METRICS_AUTH_METHOD=none` instead.
-3. `grafana/deploy.sh user@host`. Grafana then listens on `127.0.0.1:3000` of
-   the server; open it with `ssh -L 3000:localhost:3000 user@host`.
+3. `make deploy HOST=user@host` (or `grafana/deploy.sh user@host`). Grafana
+   then listens on `127.0.0.1:3000` of the server; open it with
+   `ssh -L 3000:localhost:3000 user@host`.
 4. For a public URL with HTTPS, point a DNS record at the server, set
    `GRAFANA_DOMAIN` and `GRAFANA_ROOT_URL` in `.env`, open ports 80 and 443, and
    run `grafana/deploy.sh user@host --https`.
+
+The first deploy uploads `grafana/.env`; later deploys never overwrite the
+server's copy, so change settings in `~/clang-tidy-metrics-grafana/.env` on
+the server. Run `make deploy HOST=user@host` again after changing anything in
+`grafana/`. Data needs no deploy: the dashboard reads the CSVs from GitHub.
 
 Anonymous visitors can view the dashboard (`GRAFANA_ANONYMOUS=true`). Set it to
 `false` to require a login.

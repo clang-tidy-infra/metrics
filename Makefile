@@ -1,4 +1,4 @@
-.PHONY: help activate update update-latest report dashboard lint format grafana-up grafana-local grafana-down
+.PHONY: help activate update update-latest report dashboard lint format grafana-up grafana-local grafana-down deploy
 
 help:
 	@echo "Available targets:"
@@ -13,6 +13,7 @@ help:
 	@echo "  make grafana-up    - Start Grafana reading data from GitHub (needs grafana/.env)"
 	@echo "  make grafana-local - Start Grafana reading the local data/ (admin/admin)"
 	@echo "  make grafana-down  - Stop Grafana"
+	@echo "  make deploy HOST=user@host - Deploy grafana/ to a server over SSH"
 
 activate:
 	python3 -m venv venv
@@ -64,3 +65,7 @@ grafana-local:
 grafana-down:
 	GRAFANA_ADMIN_PASSWORD=$${GRAFANA_ADMIN_PASSWORD:-unused} \
 	$(COMPOSE) --profile local --profile https down
+
+deploy:
+	@test -n "$(HOST)" || { echo "usage: make deploy HOST=user@host"; exit 1; }
+	grafana/deploy.sh $(HOST)

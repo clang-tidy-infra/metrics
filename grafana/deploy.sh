@@ -3,9 +3,12 @@
 #
 # Usage: grafana/deploy.sh user@host [--https]
 #
-# Copies grafana/ (including .env) to ~/clang-tidy-metrics-grafana on the server
-# and (re)starts it with docker compose. --https also starts Caddy with automatic
-# TLS for GRAFANA_DOMAIN. The server needs Docker Engine with the compose plugin:
+# Copies grafana/ to ~/clang-tidy-metrics-grafana on the server and (re)starts
+# it with docker compose. The server's .env is never overwritten: it is the
+# only copy of the admin password and settings, so edit it on the server. The
+# first deploy, when the server has no .env yet, uploads grafana/.env once.
+# --https also starts Caddy with automatic TLS for GRAFANA_DOMAIN. The server
+# needs Docker Engine with the compose plugin:
 # https://docs.docker.com/engine/install/ubuntu/
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -19,15 +22,6 @@ REMOTE_DIR=${REMOTE_DIR:-clang-tidy-metrics-grafana}
 PROFILE=""
 if [[ ${2:-} == --https ]]; then
   PROFILE="--profile https"
-  if ! grep -q '^GRAFANA_DOMAIN=' .env 2>/dev/null; then
-    echo "error: --https needs GRAFANA_DOMAIN in grafana/.env" >&2
-    exit 1
-  fi
-fi
-
-if [[ ! -f .env ]]; then
-  echo "error: create grafana/.env from grafana/.env.example first" >&2
-  exit 1
 fi
 
 if ! ssh "$HOST" 'docker compose version' >/dev/null 2>&1; then
@@ -39,9 +33,26 @@ fi
 
 # REMOTE_DIR and PROFILE expand locally on purpose.
 # shellcheck disable=SC2029
-ssh "$HOST" "mkdir -p $REMOTE_DIR"
-rsync -az --delete --exclude make_dashboard.py --exclude deploy.sh ./ "$HOST:$REMOTE_DIR/"
+if ! ssh "$HOST" "test -f $REMOTE_DIR/.env"; then
+  if [[ ! -f .env ]]; then
+    echo "error: $HOST has no $REMOTE_DIR/.env yet. Create grafana/.env from" >&2
+    echo "grafana/.env.example and run again; it is uploaded on the first deploy." >&2
+    exit 1
+  fi
+  # shellcheck disable=SC2029
+  ssh "$HOST" "mkdir -p $REMOTE_DIR && umask 077 && cat > $REMOTE_DIR/.env" <.env
+  echo "Uploaded grafana/.env to $HOST:$REMOTE_DIR/.env."
+fi
 # shellcheck disable=SC2029
-ssh "$HOST" "cd $REMOTE_DIR && chmod 600 .env && docker compose $PROFILE pull --quiet && docker compose $PROFILE up -d --remove-orphans"
-echo "Deployed. Grafana listens on the server's GRAFANA_BIND:GRAFANA_PORT (127.0.0.1:3000 by default)."
-echo "Without --https, open it through an SSH tunnel: ssh -L 3000:localhost:3000 $HOST"
+if [[ -n $PROFILE ]] && ! ssh "$HOST" "grep -q '^GRAFANA_DOMAIN=' $REMOTE_DIR/.env"; then
+  echo "error: --https needs GRAFANA_DOMAIN in $HOST:$REMOTE_DIR/.env" >&2
+  exit 1
+fi
+
+# Excluded files are also safe from --delete, so the server's .env stays.
+rsync -az --delete --exclude .env --exclude __pycache__ \
+  --exclude make_dashboard.py --exclude deploy.sh ./ "$HOST:$REMOTE_DIR/"
+# shellcheck disable=SC2029
+ssh "$HOST" "cd $REMOTE_DIR && docker compose $PROFILE pull --quiet && docker compose $PROFILE up -d --remove-orphans"
+echo "Deployed to $HOST:$REMOTE_DIR. The dashboard reads the CSVs from GitHub,"
+echo "so data updates need no deploy."
