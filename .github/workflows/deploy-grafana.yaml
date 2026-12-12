@@ -1,0 +1,52 @@
+name: Deploy Grafana
+
+# Runs grafana/deploy.sh against the server on every change to grafana/ in
+# main. Data commits need no deploy: the dashboard reads the CSVs from GitHub.
+#
+# Secrets:
+#   DEPLOY_HOST         user@host of the server
+#   DEPLOY_KNOWN_HOSTS  the server's host key line, as in ~/.ssh/known_hosts
+#   DEPLOY_SSH_KEY      private key used only for deploys; its public half is
+#                       in the server's ~/.ssh/authorized_keys with "restrict"
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'grafana/**'
+      - '.github/workflows/deploy-grafana.yaml'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: deploy-grafana
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: grafana/deploy.sh "$DEPLOY_HOST"
