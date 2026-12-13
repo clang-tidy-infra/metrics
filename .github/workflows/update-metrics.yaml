@@ -44,6 +44,11 @@ jobs:
       - name: Collect git metrics
         run: python3 -m collect.git_metrics
 
+      # Counts only: agents classify the new commits separately
+      # (prompts/classify-commits.md); until then they are unclassified.
+      - name: Count commits by kind
+        run: python3 -m collect.commit_kinds
+
       # Only PRs updated since data/cache/prs.jsonl, unless asked for all.
       - name: Fetch pull requests
         env:

@@ -66,10 +66,20 @@ manually with "Re-fetch all pull requests" checked.
 | `git/yearly.csv`, `git/monthly.csv` | Commits, authors, new authors, review links, churn |
 | `git/llvm_yearly.csv` | Authors and commits of the whole monorepo, for comparison |
 | `git/commits.csv` | One row per commit touching clang-tidy code or tests |
+| `git/commit_kinds.csv` | What each commit does (new check, feature, false positive / false negative / other bug fix, refactoring / NFC, revert, other), classified by AI agents |
+| `git/commit_kinds_monthly.csv` | Commits per month by kind |
 | `prs/yearly.csv`, `prs/quarterly.csv`, `prs/monthly.csv` | PR flow, response and merge times, reviewers |
 | `prs/backlog_monthly.csv`, `prs/backlog_daily.csv` | Open PRs at the end of each month or day |
 | `prs/prs.csv` | One row per PR |
 | `prs/reviewers.csv` | PRs reviewed per person per year |
+
+Commit kinds come from AI agents, since a commit message alone does not say
+whether a fix removes a false positive or a false negative. Any coding agent
+can do it: point it at `prompts/classify-commits.md`, which has it split the
+commits that `git/commit_kinds.csv` does not cover yet into batches, give each
+batch to a worker agent with `prompts/classify-batch.md` (the definitions of
+the kinds), check and merge the answers, and commit them. The daily update
+only counts; new commits show as unclassified until the next run.
 
 Definitions and caveats (what counts as a reviewer, how authors are matched in
 the SVN era, and so on) are in the module docstrings and at the bottom of the

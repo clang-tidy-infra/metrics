@@ -18,6 +18,9 @@ SPARSE_PATHS=(
   clang-tools-extra/test/clang-tidy
   clang-tools-extra/unittests/clang-tidy
   clang-tools-extra/clang-tidy-vs
+  # Release notes and check docs: what agents read to classify commits
+  # (collect.commit_kinds).
+  clang-tools-extra/docs
 )
 
 if [[ $(git backfill -h 2>&1) != *"usage: git backfill"* ]]; then

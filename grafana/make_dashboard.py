@@ -13,6 +13,10 @@ import re
 
 DS = {"type": "yesoreyeram-infinity-datasource", "uid": "metrics-csv"}
 BLUE, ORANGE, AQUA, YELLOW = "#3987e5", "#d95926", "#199e70", "#c98500"
+MAGENTA, GREEN, VIOLET = "#d55181", "#008300", "#9085e9"
+# Background rather than series of their own: changes users do not see, and
+# commits not classified yet.
+GRAY, DARK_GRAY = "#8a8f98", "#4c5058"
 FIRST_PR_YEAR = 2023
 # The time series hold monthly or daily PR data from here on.
 PR_DATA_START = "2023-09-01T00:00:00.000Z"
@@ -682,6 +686,40 @@ def dashboard():
         ),
         12,
         8,
+    )
+    L.add(
+        barchart(
+            "clang-tidy commits per month by kind",
+            "git/commit_kinds_monthly.csv",
+            "period",
+            # Keep in sync with KINDS in collect/commit_kinds.py.
+            {
+                "new_check": ("New check", BLUE),
+                "feature": ("Feature", ORANGE),
+                "fp": ("False positive fix", AQUA),
+                "fn": ("False negative fix", YELLOW),
+                "bug": ("Other bug fix", MAGENTA),
+                "revert": ("Revert", GREEN),
+                "other": ("Other", VIOLET),
+                "nfc": ("Refactoring / NFC", GRAY),
+                "unclassified": ("Not classified yet", DARK_GRAY),
+            },
+            stack=True,
+            description="The same commits as the commit charts above, each "
+            "classified by an AI agent from its message, files and release "
+            "note. Feature: new functionality in a check or in clang-tidy "
+            "itself. False positive fix: a check stops warning on correct "
+            "code; false negative fix: it starts catching code it missed. "
+            "Other bug fix: crashes, broken fix-its, wrong messages, tool "
+            "bugs. Refactoring / NFC: nothing users see, including docs, "
+            "tests, build fixes and LLVM-wide changes that touch clang-tidy. "
+            "Revert: any revert; a reland counts as the change it brings "
+            "back. Other: renamed or removed checks and the rare commit that "
+            "fits nothing else. New commits stay unclassified until the "
+            "next agent run. The definitions are in prompts/classify-batch.md.",
+        ),
+        24,
+        9,
     )
 
     return {

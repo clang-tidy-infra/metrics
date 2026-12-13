@@ -3155,6 +3155,313 @@
         "w": 12,
         "h": 8
       }
+    },
+    {
+      "type": "barchart",
+      "title": "clang-tidy commits per month by kind",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "metrics-csv"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "metrics-csv"
+          },
+          "type": "csv",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "git/commit_kinds_monthly.csv",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "period",
+              "text": "Period",
+              "type": "string"
+            },
+            {
+              "selector": "new_check",
+              "text": "New check",
+              "type": "number"
+            },
+            {
+              "selector": "feature",
+              "text": "Feature",
+              "type": "number"
+            },
+            {
+              "selector": "fp",
+              "text": "False positive fix",
+              "type": "number"
+            },
+            {
+              "selector": "fn",
+              "text": "False negative fix",
+              "type": "number"
+            },
+            {
+              "selector": "bug",
+              "text": "Other bug fix",
+              "type": "number"
+            },
+            {
+              "selector": "revert",
+              "text": "Revert",
+              "type": "number"
+            },
+            {
+              "selector": "other",
+              "text": "Other",
+              "type": "number"
+            },
+            {
+              "selector": "nfc",
+              "text": "Refactoring / NFC",
+              "type": "number"
+            },
+            {
+              "selector": "unclassified",
+              "text": "Not classified yet",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Period": 0,
+              "New check": 1,
+              "Feature": 2,
+              "False positive fix": 3,
+              "False negative fix": 4,
+              "Other bug fix": 5,
+              "Revert": 6,
+              "Other": 7,
+              "Refactoring / NFC": 8,
+              "Not classified yet": 9
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "options": {
+        "xField": "Period",
+        "orientation": "vertical",
+        "stacking": "normal",
+        "groupWidth": 0.75,
+        "barWidth": 0.9,
+        "showValue": "never",
+        "xTickLabelSpacing": 60,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "New check"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3987e5"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Feature"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d95926"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "False positive fix"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#199e70"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "False negative fix"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#c98500"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Other bug fix"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d55181"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Revert"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#008300"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Other"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9085e9"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Refactoring / NFC"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8a8f98"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Not classified yet"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#4c5058"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          }
+        ]
+      },
+      "description": "The same commits as the commit charts above, each classified by an AI agent from its message, files and release note. Feature: new functionality in a check or in clang-tidy itself. False positive fix: a check stops warning on correct code; false negative fix: it starts catching code it missed. Other bug fix: crashes, broken fix-its, wrong messages, tool bugs. Refactoring / NFC: nothing users see, including docs, tests, build fixes and LLVM-wide changes that touch clang-tidy. Revert: any revert; a reland counts as the change it brings back. Other: renamed or removed checks and the rare commit that fits nothing else. New commits stay unclassified until the next agent run. The definitions are in prompts/classify-batch.md.",
+      "id": 24,
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 24,
+        "h": 9
+      }
     }
   ]
 }
