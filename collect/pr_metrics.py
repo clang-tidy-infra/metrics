@@ -11,7 +11,8 @@ Definitions:
                     quarter or year); leaves out one-off reviews.
   top-N share     - share of all (PR, reviewer) pairs taken by the N busiest
                     reviewers, for each N in TOP_N.
-PRs are bucketed by creation date.
+PR flow uses creation dates. Community activity uses review submission
+dates, and approval counts use the PR's merge date.
 
 Usage: python3 -m collect.pr_metrics
 """
@@ -21,6 +22,7 @@ import collections
 import datetime as dt
 import json
 import statistics
+from pathlib import Path
 
 from collect.common import CACHE_DATA, PRS_DATA, write_csv
 
@@ -47,8 +49,8 @@ def login(node):
     return (node.get("author") or {}).get("login") or "ghost"
 
 
-def is_bot(l):
-    return l in BOTS or l.endswith("[bot]")
+def is_bot(name):
+    return name in BOTS or name.endswith("[bot]")
 
 
 def pct(xs, q):
@@ -72,15 +74,21 @@ def enrich(p, now):
     human_comments = [
         c for c in p["comments"]["nodes"] if login(c) != a and not is_bot(login(c))
     ]
-    p["_reviewers"] = {login(r) for r in human_reviews}
+    p["_reviews"] = [(login(r), ts(r["submittedAt"])) for r in human_reviews]
+    p["_reviewers"] = {name for name, _ in p["_reviews"]}
     p["_approvers"] = {login(r) for r in human_reviews if r["state"] == "APPROVED"}
-    events = [ts(r["submittedAt"]) for r in human_reviews] + [
-        ts(c["createdAt"]) for c in human_comments
-    ]
-    p["_first_response"] = min(events) if events else None
-    p["_first_review"] = min(
-        (ts(r["submittedAt"]) for r in human_reviews), default=None
-    )
+    if p["_merged"]:
+        p["_approvers_at_merge"] = {
+            login(r)
+            for r in human_reviews
+            if r["state"] == "APPROVED"
+            and login(r) != "ghost"
+            and ts(r["submittedAt"]) <= p["_merged"]
+        }
+    review_times = [at for _, at in p["_reviews"]]
+    events = review_times + [ts(c["createdAt"]) for c in human_comments]
+    p["_first_response"] = min(events, default=None)
+    p["_first_review"] = min(review_times, default=None)
     p["_size"] = p["additions"] + p["deletions"]
     p["_age_days"] = ((p["_closed"] or now) - p["_created"]).total_seconds() / 86400
     return p
@@ -170,9 +178,75 @@ def bucket_rows(prs, key, start, now):
     return rows
 
 
+def community_months(prs, now):
+    """Return monthly community totals and per-reviewer counts for the heatmap."""
+    reviews = collections.defaultdict(lambda: collections.defaultdict(set))
+    approvals = collections.defaultdict(collections.Counter)
+    for p in prs:
+        if p["_merged"] and p["_merged"] <= now:
+            bucket = min(len(p["_approvers_at_merge"]), 3)
+            approvals[p["_merged"].strftime("%Y-%m")][bucket] += 1
+        for reviewer, at in p["_reviews"]:
+            if reviewer == "ghost" or at > now:
+                continue
+            reviews[at.strftime("%Y-%m")][reviewer].add(p["number"])
+
+    rows, activity = [], []
+    start = min(p["_created"] for p in prs).replace(
+        day=1, hour=0, minute=0, second=0, microsecond=0
+    )
+    previous = None
+    while start <= now:
+        end = (start + dt.timedelta(days=32)).replace(day=1)
+        period = start.strftime("%Y-%m")
+        date = start.date().isoformat()
+        by_reviewer = reviews[period]
+        active = {
+            name for name, numbers in by_reviewer.items() if len(numbers) >= REGULAR_MIN
+        }
+        # Compare adjacent complete months only. An unfinished month would
+        # count people who have yet to review their third PR as inactive.
+        compare = previous is not None and end <= now
+        # Break ties by login so cache order cannot change the top three.
+        ranked = sorted(by_reviewer, key=lambda r: (-len(by_reviewer[r]), r))
+        counts = [len(by_reviewer[name]) for name in ranked]
+        for name, count in zip(ranked, counts):
+            activity.append(
+                {"period": period, "date": date, "reviewer": name, "reviewed": count}
+            )
+        reviewed = set().union(*by_reviewer.values())
+        outside = set().union(*(by_reviewer[r] for r in ranked[3:]))
+        exclusive = len(reviewed - outside)
+        rows.append(
+            {
+                "period": period,
+                "date": date,
+                "active_reviewers": len(active),
+                "reviewers_1_2": sum(n <= 2 for n in counts),
+                "reviewers_3_9": sum(3 <= n <= 9 for n in counts),
+                "reviewers_10_19": sum(10 <= n <= 19 for n in counts),
+                "reviewers_20_plus": sum(n >= 20 for n in counts),
+                "merged_0_approvers": approvals[period][0],
+                "merged_1_approver": approvals[period][1],
+                "merged_2_approvers": approvals[period][2],
+                "merged_3_plus_approvers": approvals[period][3],
+                "retained_reviewers": len(previous & active) if compare else "",
+                "new_or_returning_reviewers": len(active - previous) if compare else "",
+                "no_longer_active_reviewers": len(previous - active) if compare else "",
+                "reviewed_prs": len(reviewed),
+                "top3_only_prs": exclusive,
+                "top3_only_pct": (
+                    round(100 * exclusive / len(reviewed), 1) if reviewed else ""
+                ),
+            }
+        )
+        previous = active
+        start = end
+    return rows, activity
+
+
 def backlog(prs, now, daily=False):
-    """Open PRs (and open PRs without any human review) at each month end, or
-    at the start of each day with daily=True."""
+    """Open PRs at each month end, or each day end with daily=True."""
     rows = []
     start = min(p["_created"] for p in prs)
     m = dt.datetime(
@@ -192,6 +266,11 @@ def backlog(prs, now, daily=False):
         ]
         # A daily row describes the end of the day it is labeled with.
         at = (t - dt.timedelta(microseconds=1)).date() if daily else t.date()
+        old = [
+            p
+            for p in open_
+            if not p["isDraft"] and t - p["_created"] > dt.timedelta(days=90)
+        ]
         rows.append(
             {
                 "at": at.isoformat(),
@@ -202,6 +281,10 @@ def backlog(prs, now, daily=False):
                 ),
                 "open_older_30d": sum(
                     1 for p in open_ if t - p["_created"] > dt.timedelta(days=30)
+                ),
+                "open_non_draft_90d": len(old),
+                "unreviewed_non_draft_90d": sum(
+                    1 for p in old if not p["_first_review"] or p["_first_review"] > t
                 ),
             }
         )
@@ -273,9 +356,14 @@ def reviewer_table(prs):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--prs", default=f"{CACHE_DATA}/prs.jsonl")
+    ap.add_argument("--as-of", help="ISO timestamp of the supplied PR snapshot")
     args = ap.parse_args()
     out = PRS_DATA
-    now = dt.datetime.now(dt.timezone.utc)
+    snapshot = Path(f"{args.prs}.asof")
+    as_of = args.as_of or (snapshot.read_text().strip() if snapshot.exists() else None)
+    if not as_of or ts(as_of).tzinfo is None:
+        ap.error("supply --as-of with a timezone or fetch a timestamped cache")
+    now = ts(as_of).astimezone(dt.timezone.utc)
     with open(args.prs) as f:
         prs = [enrich(json.loads(line), now) for line in f if line.strip()]
     write_csv(
@@ -295,6 +383,9 @@ def main():
         f"{out}/monthly.csv",
         bucket_rows(prs, lambda d: f"{d:%Y-%m}", lambda d: f"{d:%Y-%m}-01", now),
     )
+    community, activity = community_months(prs, now)
+    write_csv(f"{out}/community_monthly.csv", community)
+    write_csv(f"{out}/reviewer_activity.csv", activity)
     write_csv(f"{out}/backlog_monthly.csv", backlog(prs, now))
     write_csv(f"{out}/backlog_daily.csv", backlog(prs, now, daily=True))
     write_csv(f"{out}/prs.csv", pr_table(prs))

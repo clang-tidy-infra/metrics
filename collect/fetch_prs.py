@@ -173,6 +173,9 @@ def save_cache(path, prs):
             json.dumps(prs[n], sort_keys=True, ensure_ascii=False) + "\n"
             for n in sorted(prs)
         )
+    # Age and backlog must be reproducible even if the fetch found no new PRs.
+    with open(f"{path}.asof", "w") as f:
+        f.write(dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds") + "\n")
 
 
 def main():
@@ -200,7 +203,7 @@ def main():
 
     if os.path.exists(args.extra_numbers):
         with open(args.extra_numbers) as f:
-            extra = {int(l) for l in f if l.strip()} - prs.keys()
+            extra = {int(line) for line in f if line.strip()} - prs.keys()
         sys.stderr.write(f"fetching {len(extra)} extra PRs found via git\n")
         for pr in fetch_by_numbers(extra):
             pr["_source"] = "git"

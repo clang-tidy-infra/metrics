@@ -1,4 +1,4 @@
-.PHONY: help activate update update-latest report dashboard lint format grafana-local grafana-down deploy
+.PHONY: help activate update update-latest update-prs rebuild-prs report dashboard lint format grafana-local grafana-down deploy
 
 help:
 	@echo "Available targets:"
@@ -6,6 +6,8 @@ help:
 	@echo "  make activate      - Create venv and install dev dependencies"
 	@echo "  make update        - Collect all metrics at the pinned llvm-project revision"
 	@echo "  make update-latest - Move llvm-project to latest main, then collect"
+	@echo "  make update-prs    - Fetch PRs from GitHub, rebuild PR CSVs and dashboard"
+	@echo "  make rebuild-prs   - Rebuild PR CSVs and dashboard offline from the saved snapshot"
 	@echo "  make report        - Rebuild report.html from data/"
 	@echo "  make lint          - Run linters"
 	@echo "  make format        - Format code"
@@ -23,6 +25,14 @@ update:
 
 update-latest:
 	scripts/update.sh --latest
+
+update-prs:
+	python3 -m collect.fetch_prs
+	$(MAKE) rebuild-prs
+
+rebuild-prs:
+	python3 -m collect.pr_metrics
+	$(MAKE) dashboard
 
 report:
 	python3 -m report.build

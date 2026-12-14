@@ -70,6 +70,9 @@ class Layout:
         if self.x + w > 24:
             self.x, self.y = 0, self.y + self.row_h
             self.row_h = 0
+        # Keep existing panel links valid when panels are removed.
+        while self.next_id in (12, 13, 20, 22):
+            self.next_id += 1
         panel["id"] = self.next_id
         panel["gridPos"] = {"x": self.x, "y": self.y, "w": w, "h": h}
         self.next_id += 1
@@ -222,16 +225,15 @@ def stat(title, csv, time_col, column, unit="none", description=""):
     }
 
 
-def year_stat(title, column, unit="none", description=""):
-    """The value for the last year in the time range from prs/yearly.csv, with
-    the year shown above it. The year comes from the row itself: putting
-    ${__to:date:YYYY} in the title would format the date in the browser's
-    time zone, so a range ending on 31 Dec UTC shows the next year east of
-    UTC."""
-    panel = stat(title, "prs/yearly.csv", "date", column, unit, description)
+def period_stat(title, csv, column, unit="none", description=""):
+    """The last available value in the time range with its year or month."""
+    panel = stat(title, csv, "date", column, unit, description)
+    panel["transformations"][0]["options"]["filters"].append(
+        {"fieldName": title, "config": {"id": "isNotNull"}}
+    )
     # A string field in the row names the value in "all values" mode.
     panel["targets"][0]["columns"].insert(
-        1, {"selector": "period", "text": "Year", "type": "string"}
+        1, {"selector": "period", "text": "Period", "type": "string"}
     )
     panel["transformations"].append(
         {"id": "sortBy", "options": {"sort": [{"field": "Time", "desc": True}]}}
@@ -249,7 +251,7 @@ def year_stat(title, column, unit="none", description=""):
     # Otherwise a percent unit turns the year 2025 into 202500%.
     panel["fieldConfig"]["overrides"].append(
         {
-            "matcher": {"id": "byName", "options": "Year"},
+            "matcher": {"id": "byName", "options": "Period"},
             "properties": [{"id": "unit", "value": "string"}],
         }
     )
@@ -418,39 +420,206 @@ CLANG_TIDY_PATHS = (
 )
 
 
+def reviewer_heatmap():
+    # Rank after the time filter so zooming in also changes the selected people.
+    cols = [
+        ("date", "Time", "timestamp"),
+        ("reviewer", "Reviewer", "string"),
+        ("reviewed", "PRs", "number"),
+    ]
+    return {
+        "type": "status-history",
+        "title": "Monthly review activity · Top 15 reviewers",
+        "description": "Rows show GitHub logins ranked by the sum of monthly counts "
+        "in the selected range. Each PR counts once per reviewer per month of "
+        "review. Gray cells mean no reviews. The current month is partial.",
+        "datasource": DS,
+        "targets": [query("prs/reviewer_activity.csv", cols)],
+        "transformations": [
+            in_time_range(),
+            {
+                "id": "groupingToMatrix",
+                "options": {
+                    "rowField": "Reviewer",
+                    "columnField": "Time",
+                    "valueField": "PRs",
+                    "emptyValue": "zero",
+                },
+            },
+            {
+                "id": "calculateField",
+                "options": {
+                    "mode": "reduceRow",
+                    "reduce": {"reducer": "sum"},
+                    "alias": "Total",
+                },
+            },
+            {"id": "sortBy", "options": {"sort": [{"field": "Total", "desc": True}]}},
+            {"id": "limit", "options": {"limitField": 15}},
+            {
+                "id": "organize",
+                "options": {
+                    "excludeByName": {"Total": True},
+                    "renameByName": {"Reviewer\\Time": "Reviewer"},
+                },
+            },
+            {
+                "id": "transpose",
+                "options": {"firstFieldName": "Time", "emptyValue": "null"},
+            },
+            {
+                "id": "convertFieldType",
+                "options": {
+                    "conversions": [
+                        {
+                            "targetField": "Time",
+                            "destinationType": "time",
+                            "dateFormat": "x",
+                        }
+                    ],
+                },
+            },
+        ],
+        "options": {
+            "showValue": "never",
+            "rowHeight": 0.88,
+            "colWidth": 0.93,
+            "legend": legend(),
+            "tooltip": {"mode": "single"},
+        },
+        "fieldConfig": {
+            "defaults": {
+                "color": {"mode": "thresholds"},
+                "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                        {"color": "#292e36", "value": None},
+                        {"color": "#214a78", "value": 1},
+                        {"color": "#2767a3", "value": 3},
+                        {"color": "#3987e5", "value": 10},
+                        {"color": "#84b9f3", "value": 20},
+                        {"color": "#cce3fd", "value": 40},
+                    ],
+                },
+                "custom": {"fillOpacity": 100, "lineWidth": 0},
+                "decimals": 0,
+                "noValue": "",
+            },
+            "overrides": [],
+        },
+    }
+
+
+def community_panels(layout):
+    monthly = "prs/community_monthly.csv"
+    daily = "prs/backlog_daily.csv"
+    layout.add(reviewer_heatmap(), 24, 13)
+    layout.add(
+        timeseries(
+            "Reviewers by monthly PR count",
+            monthly,
+            "date",
+            {
+                "reviewers_1_2": ("1–2 PRs", "#234f84"),
+                "reviewers_3_9": ("3–9 PRs", "#347ac7"),
+                "reviewers_10_19": ("10–19 PRs", "#77b5f6"),
+                "reviewers_20_plus": ("20+ PRs", "#cce3fd"),
+            },
+            bars=True,
+            stack=True,
+            description="Each reviewer is counted once per month, grouped by the "
+            "number of distinct PRs they reviewed. Includes all reviewers, not "
+            "just the top 15. The current month is partial.",
+        ),
+        12,
+        8,
+    )
+    layout.add(
+        timeseries(
+            "Merged PRs by number of approvers",
+            monthly,
+            "date",
+            {
+                "merged_0_approvers": ("0", ORANGE),
+                "merged_1_approver": ("1", BLUE),
+                "merged_2_approvers": ("2", AQUA),
+                "merged_3_plus_approvers": ("3+", VIOLET),
+            },
+            bars=True,
+            stack=True,
+            description="PRs grouped by merge month. Counts distinct people who "
+            "submitted an APPROVED review by merge time. Repeat approvals count "
+            "once. Excludes comments, changes requested, dismissed reviews, "
+            "bots, unknown logins and the PR author. The current month is partial.",
+        ),
+        12,
+        8,
+    )
+    metrics = [
+        (
+            "Active reviewers by month",
+            "active_reviewers",
+            "none",
+            "Reviewed at least 3 distinct PRs",
+            BLUE,
+            "People who submitted reviews on at least 3 different clang-tidy PRs "
+            "in the month, regardless of when the PRs were opened.",
+        ),
+        (
+            "PRs reviewed only by the top 3 each month",
+            "top3_only_pct",
+            "percent",
+            "Share of PRs reviewed only by the three busiest reviewers",
+            VIOLET,
+            "Of PRs reviewed in the month, the percentage reviewed exclusively "
+            "by the three people who reviewed the most distinct PRs that month. "
+            "A PR with any other reviewer in the month is excluded from the numerator.",
+        ),
+    ]
+    for title, column, unit, label, color, description in metrics:
+        panel = timeseries(
+            title,
+            monthly,
+            "date",
+            {column: (label, color)},
+            unit=unit,
+            description=description + " The current month is partial. "
+            "Bots, unidentified accounts and self-reviews are excluded.",
+        )
+        defaults = panel["fieldConfig"]["defaults"]
+        defaults["custom"].update(showPoints="always", spanNulls=False)
+        defaults["decimals"] = 1 if unit == "percent" else 0
+        layout.add(panel, 12, 8)
+    layout.add(
+        timeseries(
+            "PRs open for over 90 days",
+            daily,
+            "at",
+            {
+                "open_non_draft_90d": ("Non-draft PRs > 90 days", ORANGE),
+                "unreviewed_non_draft_90d": ("Of those, never reviewed", BLUE),
+            },
+            description="Daily count, excluding drafts. Age is measured from "
+            "opening, so these PRs may still be active. Historical points use the "
+            "latest known draft status.",
+        ),
+        24,
+        8,
+    )
+
+
 def dashboard():
     L = Layout()
     L.row("Review queue")
     for title, col, desc in [
         ("Open PRs", "open", "Including drafts."),
-        ("Open longer than 30 days", "open_older_30d", ""),
-        ("Open, never reviewed", "open_no_review", ""),
+        ("Open PRs > 30d", "open_older_30d", "Including drafts."),
+        ("Never reviewed", "open_no_review", "Open PRs, including drafts."),
     ]:
         desc = f"At the end of the time range. {desc}".strip()
-        L.add(stat(title, "prs/backlog_daily.csv", "at", col, description=desc), 4, 4)
-    for title, col, unit, desc in [
-        ("PRs opened", "opened", "none", ""),
-        (
-            "Active reviewers",
-            "core_reviewers",
-            "none",
-            "People who reviewed at least 20 PRs opened that year.",
-        ),
-        (
-            "Top-3 review share",
-            "top3_review_share",
-            "percentunit",
-            (
-                "Share of all (PR, reviewer) pairs that year taken by the three "
-                "busiest reviewers. Other N: see the review-share panel below."
-            ),
-        ),
-    ]:
-        desc = (
-            "For the last calendar year in the time range, so far if it is "
-            f"the current one. {desc}"
-        )
-        L.add(year_stat(title, col, unit, desc.strip()), 4, 4)
+        L.add(stat(title, "prs/backlog_daily.csv", "at", col, description=desc), 6, 4)
+    year = "For the last calendar year in the time range, year to date if current."
+    L.add(period_stat("PRs opened", "prs/yearly.csv", "opened", description=year), 6, 4)
     L.add(
         timeseries(
             "Open PRs at the end of each day",
@@ -515,7 +684,7 @@ def dashboard():
     )
     L.add(
         timeseries(
-            "PRs without a response in their first week",
+            "without response in a week",
             "prs/monthly.csv",
             "date",
             {"pct_no_response_7d": ("% of PRs opened that month", BLUE)},
@@ -529,7 +698,8 @@ def dashboard():
         8,
     )
 
-    L.row("People")
+    L.row("Community Health")
+    community_panels(L)
     L.add(
         timeseries(
             "PR authors and reviewers per month",
@@ -551,7 +721,7 @@ def dashboard():
             "opened that month (approve, request changes or review comment); "
             "one-off reviews are left out.",
         ),
-        12,
+        24,
         8,
     )
     top_share = timeseries(
@@ -575,13 +745,13 @@ def dashboard():
     # Tooltip rows in the same top-to-bottom order as the lines.
     top_share["options"]["tooltip"]["sort"] = "desc"
     top_share["fieldConfig"]["defaults"].update(decimals=0, max=100)
-    L.add(top_share, 12, 8)
+    L.add(top_share, 24, 8)
     # Last in the section, below the charts.
     L.add(reviewers_table(), 24, 12)
 
     # Yearly git history from 2016 on: these charts ignore the time range, which
     # would otherwise cut them to the PR era.
-    L.row("Contributors and code: all years since 2016, whatever the time range")
+    L.row("Contributors and code")
     L.add(
         barchart(
             "clang-tidy commit authors per year",
@@ -728,7 +898,7 @@ def dashboard():
     return {
         "uid": "clang-tidy-metrics",
         "title": "clang-tidy metrics",
-        "description": "Review load, contributors and code size of clang-tidy in llvm/llvm-project.",
+        "description": "Review load, community health, contributors and code size of clang-tidy in llvm/llvm-project.",
         "tags": ["clang-tidy", "llvm"],
         "timezone": "utc",
         "editable": False,

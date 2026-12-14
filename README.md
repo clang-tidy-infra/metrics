@@ -16,6 +16,7 @@ workflow refreshes the data every day; a Grafana dashboard shows it.
 │   └── pr_metrics.py        #   Review load from the fetched PRs
 ├── data/
 │   ├── cache/prs.jsonl      # Raw PRs from the GitHub API, one per line (committed)
+│   ├── cache/prs.jsonl.asof # UTC snapshot time for reproducible PR metrics
 │   ├── git/                 # From git history (committed daily)
 │   ├── prs/                 # From GitHub PRs (committed daily)
 │   └── raw/                 # Intermediate files (not committed)
@@ -53,6 +54,22 @@ make update                # or: make update-latest
 The daily workflow does `make update-latest` and commits the submodule and
 `data/` together.
 
+For the PR dashboard alone, no LLVM checkout is needed.
+
+```bash
+make update-prs     # fetch from GitHub with gh, then rebuild PR CSVs and dashboard JSON
+make rebuild-prs    # repeat offline using the same snapshot
+python3 -m unittest discover -s tests
+```
+
+Keep `data/cache/prs.jsonl` and `data/cache/prs.jsonl.asof` together.
+The fetcher records the UTC collection time even on days with no changes.
+Rebuilding uses this time for PR ages, open counts and incomplete months.
+The initial snapshot uses the cache commit timestamp. For an older cache
+without a timestamp, use `python3 -m collect.pr_metrics --prs PATH --as-of
+2026-12-13T18:58:49Z` with its actual capture time. This sets the clock for
+the supplied data and cannot reconstruct an earlier GitHub state.
+
 Pull requests are fetched incrementally. `data/cache/prs.jsonl` keeps the raw
 API response for every PR; each run searches PRs newest-updated first and stops
 at the first one the cache already has in the same state, so a daily run asks
@@ -69,6 +86,8 @@ manually with "Re-fetch all pull requests" checked.
 | `git/commit_kinds.csv` | What each commit does (new check, feature, false positive / false negative / other bug fix, refactoring / NFC, revert, other), classified by AI agents |
 | `git/commit_kinds_monthly.csv` | Commits per month by kind |
 | `prs/yearly.csv`, `prs/quarterly.csv`, `prs/monthly.csv` | PR flow, response and merge times, reviewers |
+| `prs/community_monthly.csv` | Monthly reviewer counts, retention, PRs reviewed exclusively by the top three and merged PRs by approver count |
+| `prs/reviewer_activity.csv` | Distinct PRs by month of review and GitHub login |
 | `prs/backlog_monthly.csv`, `prs/backlog_daily.csv` | Open PRs at the end of each month or day |
 | `prs/prs.csv` | One row per PR |
 | `prs/reviewers.csv` | PRs reviewed per person per year |
@@ -86,6 +105,35 @@ the SVN era, and so on) are in the module docstrings and at the bottom of the
 HTML report (`make report`, then open `report/report.html`).
 
 ## Grafana
+
+### Community Health
+
+Reviewer activity uses review submission dates in UTC, including reviews
+of older PRs. The current month is partial. Bots, unknown logins and
+self-reviews are excluded.
+
+- **Monthly review activity** ranks the top 15 GitHub logins by the sum of
+  their monthly counts in the selected time range. A reviewer counts once
+  per PR per month even after multiple reviews. Gray means zero reviews.
+- **Reviewers by monthly PR count** groups all reviewers by the
+  number of distinct PRs they reviewed that month (1–2, 3–9, 10–19, 20+).
+- **Merged PRs by number of approvers** groups PRs by merge month and by
+  distinct people with an `APPROVED` review submitted no later than the
+  merge (0, 1, 2, 3+). A repeated approval by one person counts once.
+  The cache reports current review states. Dismissed approvals and
+  missing identities cannot be recovered from this snapshot.
+- **Active reviewers** counts people who reviewed at least three distinct
+  PRs that month.
+- **PRs reviewed only by the top 3 each month** shows the share of PRs reviewed only by the
+  three busiest reviewers in the month. Reviewers are ranked by distinct
+  PRs, with ties broken by login. The **review share** chart counts
+  reviewer–PR pairs by the PR's opening month, including
+  PRs that others also reviewed.
+- **PRs open for over 90 days** excludes drafts and shows age since opening. The chart
+  also tracks how many still lack a review. Age alone does not establish
+  inactivity. Historical counts use the latest known draft status.
+
+### Running Grafana
 
 The dashboard reads `data/git/*.csv` and `data/prs/*.csv` with the
 [Infinity](https://grafana.com/grafana/plugins/yesoreyeram-infinity-datasource/)
