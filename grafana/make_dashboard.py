@@ -14,9 +14,12 @@ import re
 DS = {"type": "yesoreyeram-infinity-datasource", "uid": "metrics-csv"}
 BLUE, ORANGE, AQUA, YELLOW = "#3987e5", "#d95926", "#199e70", "#c98500"
 MAGENTA, GREEN, VIOLET = "#d55181", "#008300", "#9085e9"
-# Background rather than series of their own: changes users do not see, and
-# commits not classified yet.
-GRAY, DARK_GRAY = "#8a8f98", "#4c5058"
+# Commits by kind need an eighth hue. Red sits too close to orange (OKLab
+# Delta E 7); this olive is at least 10 from every other series, as far as the
+# palette's own closest pair (blue and violet).
+OLIVE = "#86a030"
+# Not a series of its own: commits not classified yet.
+DARK_GRAY = "#4c5058"
 FIRST_PR_YEAR = 2023
 # The time series hold monthly or daily PR data from here on.
 PR_DATA_START = "2023-09-01T00:00:00.000Z"
@@ -701,7 +704,7 @@ def dashboard():
                 "bug": ("Other bug fix", MAGENTA),
                 "revert": ("Revert", GREEN),
                 "other": ("Other", VIOLET),
-                "nfc": ("Refactoring / NFC", GRAY),
+                "nfc": ("Refactoring / NFC", OLIVE),
                 "unclassified": ("Not classified yet", DARK_GRAY),
             },
             stack=True,
