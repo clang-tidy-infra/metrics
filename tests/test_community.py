@@ -24,6 +24,34 @@ def pr(number, author, created, reviews=(), draft=False):
 
 
 class CommunityTest(unittest.TestCase):
+    def test_effective_reviewers(self):
+        now = ts("2024-04-10T00:00:00Z")
+        jan = "2024-01-02T00:00:00Z"
+        feb = "2024-02-04T00:00:00Z"
+        mar = "2024-03-01T00:00:00Z"
+        first = pr(
+            1,
+            "owner",
+            jan,
+            [(name, jan) for name in ("a", "a", "b", "c", "owner", "ghost", "ci[bot]")]
+            + [("a", feb), ("b", feb), ("c", mar)],
+        )
+        first["reviews"]["nodes"][0]["state"] = "COMMENTED"
+        first["reviews"]["nodes"][1]["state"] = "COMMENTED"
+        first["reviews"]["nodes"][2]["state"] = "CHANGES_REQUESTED"
+        first["reviews"]["nodes"][3]["state"] = "DISMISSED"
+        first["comments"]["nodes"].append({"author": {"login": "d"}, "createdAt": jan})
+        prs = [enrich(first, now), enrich(pr(2, "owner", jan, [("a", feb)]), now)]
+        rows, _ = community_months(
+            prs, now, {"2024-01": 300, "2024-02": 900, "2024-04": 500}
+        )
+        # January has three equal reviewers on one PR. In February the
+        # shares are 2/3 and 1/3. March has no LOC and April has no reviews.
+        self.assertEqual(
+            [(r["effective_reviewers"], r["loc_per_effective_reviewer"]) for r in rows],
+            [(3, 100), (1.8, 500), (1, ""), ("", "")],
+        )
+
     def test_retention_with_a_break_and_partial_month(self):
         now = ts("2024-05-15T00:00:00Z")
         created = "2024-01-01T00:00:00Z"

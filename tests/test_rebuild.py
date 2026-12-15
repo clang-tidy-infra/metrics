@@ -20,6 +20,7 @@ class RebuildTest(unittest.TestCase):
                 "collect/pr_metrics.py",
                 "data/cache/prs.jsonl",
                 "data/cache/prs.jsonl.asof",
+                "data/git/loc_monthly.csv",
                 "grafana/make_dashboard.py",
             ):
                 (work / name).parent.mkdir(parents=True, exist_ok=True)

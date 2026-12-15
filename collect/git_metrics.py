@@ -353,8 +353,8 @@ class BlobReader:
         return self.cache[oid]
 
 
-def loc_snapshot(repo, rev, reader):
-    out = git(repo, "ls-tree", "-r", rev, "--", *ALL_PATHS)
+def loc_snapshot(repo, rev, reader, paths=ALL_PATHS):
+    out = git(repo, "ls-tree", "-r", rev, "--", *paths)
     acc = collections.Counter()
     for line in out.splitlines():
         meta, path = line.split("\t", 1)
@@ -368,6 +368,40 @@ def loc_snapshot(repo, rev, reader):
         acc[f"{a}_{k}_lines"] += total
         acc[f"{a}_{k}_code"] += total - blank - comment
     return acc
+
+
+def loc_monthly(repo, start=PR_MIGRATION):
+    """Source LOC at each UTC month end in the PR era, up to the pinned HEAD."""
+    head = git(repo, "rev-parse", "HEAD").strip()
+    timestamp = int(git(repo, "show", "-s", "--format=%ct", head).strip())
+    head_date = dt.datetime.fromtimestamp(timestamp, dt.timezone.utc).date()
+    reader = BlobReader(repo)
+    rows = []
+    with reader.p:
+        while start <= head_date:
+            following = (start + dt.timedelta(days=32)).replace(day=1)
+            end = min(following - dt.timedelta(days=1), head_date)
+            rev = head
+            if following <= head_date:
+                rev = git(
+                    repo,
+                    "rev-list",
+                    "-1",
+                    "--first-parent",
+                    f"--before={end}T23:59:59Z",
+                    head,
+                ).strip()
+            acc = loc_snapshot(repo, rev, reader, SRC_PATHS)
+            rows.append(
+                {
+                    "period": start.strftime("%Y-%m"),
+                    "date": end.isoformat(),
+                    "commit": rev[:12],
+                    "src_code": acc["src_cpp_code"] + acc["src_py_code"],
+                }
+            )
+            start = following
+    return rows
 
 
 def count_checks(repo, rev):
@@ -440,6 +474,7 @@ def main():
         yearly(commits, first_llvm, args.since, by="month"),
     )
     write_csv(f"{out}/loc_yearly.csv", loc_yearly(args.repo, args.since))
+    write_csv(f"{out}/loc_monthly.csv", loc_monthly(args.repo))
     write_csv(f"{out}/llvm_yearly.csv", llvm_wide_yearly(args.repo, args.since))
 
     with open(f"{out}/commits.csv", "w", newline="") as f:

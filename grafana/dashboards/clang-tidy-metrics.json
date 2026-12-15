@@ -2190,6 +2190,234 @@
     },
     {
       "type": "timeseries",
+      "title": "Effective reviewers",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "metrics-csv"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "metrics-csv"
+          },
+          "type": "csv",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "prs/community_monthly.csv",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "effective_reviewers",
+              "text": "Effective reviewers",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "Effective reviewers": 1
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "barAlignment": 1,
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "pointSize": 4,
+            "showPoints": "always",
+            "spanNulls": false,
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 2
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Effective reviewers"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#199e70"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Three people reviewing the same PR each get one credit. Three equal shares across the month give 3 effective reviewers. If one person does nearly all reviews, the value approaches 1. Inverse HHI = 1 / sum of squared review shares.\n\nEach reviewer counts once per PR per month. A code review with just a line comment counts. A general PR comment does not. Approvals, change requests and later dismissed reviews all count. No approval is required. Excludes authors reviewing their own PRs, bots and unknown accounts. The current month is partial.",
+      "id": 33,
+      "gridPos": {
+        "x": 0,
+        "y": 61,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "LOC per effective reviewer",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "metrics-csv"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "metrics-csv"
+          },
+          "type": "csv",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "prs/community_monthly.csv",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "loc_per_effective_reviewer",
+              "text": "LOC per effective reviewer",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "LOC per effective reviewer": 1
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "custom": {
+            "drawStyle": "line",
+            "barAlignment": 1,
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "pointSize": 4,
+            "showPoints": "always",
+            "spanNulls": false,
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "LOC per effective reviewer"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d95926"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Month-end clang-tidy source lines divided by the month's effective reviewer count (inverse HHI). Uses the latest snapshot for this month. Excludes tests, comments and blank lines.\n\nEach reviewer counts once per PR per month. A code review with just a line comment counts. A general PR comment does not. Approvals, change requests and later dismissed reviews all count. No approval is required. Excludes authors reviewing their own PRs, bots and unknown accounts. The current month is partial.",
+      "id": 34,
+      "gridPos": {
+        "x": 12,
+        "y": 61,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
       "title": "PRs open for over 90 days",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
@@ -2317,7 +2545,7 @@
       "id": 19,
       "gridPos": {
         "x": 0,
-        "y": 61,
+        "y": 69,
         "w": 24,
         "h": 8
       }
@@ -2541,7 +2769,7 @@
       "id": 21,
       "gridPos": {
         "x": 0,
-        "y": 69,
+        "y": 77,
         "w": 24,
         "h": 8
       }
@@ -2773,7 +3001,7 @@
       "id": 23,
       "gridPos": {
         "x": 0,
-        "y": 77,
+        "y": 85,
         "w": 24,
         "h": 8
       }
@@ -2957,7 +3185,7 @@
       "id": 24,
       "gridPos": {
         "x": 0,
-        "y": 85,
+        "y": 93,
         "w": 24,
         "h": 12
       }
@@ -2970,7 +3198,7 @@
       "id": 25,
       "gridPos": {
         "x": 0,
-        "y": 97,
+        "y": 105,
         "w": 24,
         "h": 1
       }
@@ -3117,7 +3345,7 @@
       "id": 26,
       "gridPos": {
         "x": 0,
-        "y": 98,
+        "y": 106,
         "w": 12,
         "h": 8
       }
@@ -3295,7 +3523,7 @@
       "id": 27,
       "gridPos": {
         "x": 12,
-        "y": 98,
+        "y": 106,
         "w": 12,
         "h": 8
       }
@@ -3473,7 +3701,7 @@
       "id": 28,
       "gridPos": {
         "x": 0,
-        "y": 106,
+        "y": 114,
         "w": 12,
         "h": 8
       }
@@ -3580,7 +3808,7 @@
       "id": 29,
       "gridPos": {
         "x": 12,
-        "y": 106,
+        "y": 114,
         "w": 12,
         "h": 8
       }
@@ -3712,7 +3940,7 @@
       "id": 30,
       "gridPos": {
         "x": 0,
-        "y": 114,
+        "y": 122,
         "w": 12,
         "h": 8
       }
@@ -3871,7 +4099,7 @@
       "id": 31,
       "gridPos": {
         "x": 12,
-        "y": 114,
+        "y": 122,
         "w": 12,
         "h": 8
       }
@@ -4178,7 +4406,7 @@
       "id": 32,
       "gridPos": {
         "x": 0,
-        "y": 122,
+        "y": 130,
         "w": 24,
         "h": 9
       }

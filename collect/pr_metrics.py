@@ -19,12 +19,13 @@ Usage: python3 -m collect.pr_metrics
 
 import argparse
 import collections
+import csv
 import datetime as dt
 import json
 import statistics
 from pathlib import Path
 
-from collect.common import CACHE_DATA, PRS_DATA, write_csv
+from collect.common import CACHE_DATA, GIT_DATA, PRS_DATA, write_csv
 
 BOTS = {
     "llvmbot",
@@ -178,8 +179,10 @@ def bucket_rows(prs, key, start, now):
     return rows
 
 
-def community_months(prs, now):
+def community_months(prs, now, source_loc=None):
     """Return monthly community totals and per-reviewer counts for the heatmap."""
+    if source_loc is None:
+        source_loc = {}
     reviews = collections.defaultdict(lambda: collections.defaultdict(set))
     approvals = collections.defaultdict(collections.Counter)
     for p in prs:
@@ -210,6 +213,10 @@ def community_months(prs, now):
         # Break ties by login so cache order cannot change the top three.
         ranked = sorted(by_reviewer, key=lambda r: (-len(by_reviewer[r]), r))
         counts = [len(by_reviewer[name]) for name in ranked]
+        # Inverse HHI. Each reviewer-PR pair contributes once, so a PR
+        # reviewed by three people contributes three to the denominator of shares.
+        effective = sum(counts) ** 2 / sum(n * n for n in counts) if counts else None
+        loc = source_loc.get(period)
         for name, count in zip(ranked, counts):
             activity.append(
                 {"period": period, "date": date, "reviewer": name, "reviewed": count}
@@ -222,6 +229,10 @@ def community_months(prs, now):
                 "period": period,
                 "date": date,
                 "active_reviewers": len(active),
+                "effective_reviewers": round(effective, 4) if effective else "",
+                "loc_per_effective_reviewer": (
+                    round(loc / effective) if effective and loc is not None else ""
+                ),
                 "reviewers_1_2": sum(n <= 2 for n in counts),
                 "reviewers_3_9": sum(3 <= n <= 9 for n in counts),
                 "reviewers_10_19": sum(10 <= n <= 19 for n in counts),
@@ -383,7 +394,9 @@ def main():
         f"{out}/monthly.csv",
         bucket_rows(prs, lambda d: f"{d:%Y-%m}", lambda d: f"{d:%Y-%m}-01", now),
     )
-    community, activity = community_months(prs, now)
+    with open(f"{GIT_DATA}/loc_monthly.csv", newline="") as f:
+        source_loc = {r["period"]: int(r["src_code"]) for r in csv.DictReader(f)}
+    community, activity = community_months(prs, now, source_loc)
     write_csv(f"{out}/community_monthly.csv", community)
     write_csv(f"{out}/reviewer_activity.csv", activity)
     write_csv(f"{out}/backlog_monthly.csv", backlog(prs, now))

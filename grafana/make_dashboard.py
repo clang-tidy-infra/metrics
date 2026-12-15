@@ -65,17 +65,21 @@ class Layout:
         self.x = self.y = self.row_h = 0
         self.panels = []
         self.next_id = 1
+        self.reserved_ids = {12, 13, 20, 22}
 
-    def add(self, panel, w, h):
+    def add(self, panel, w, h, *, panel_id=None):
         if self.x + w > 24:
             self.x, self.y = 0, self.y + self.row_h
             self.row_h = 0
-        # Keep existing panel links valid when panels are removed.
-        while self.next_id in (12, 13, 20, 22):
+        # Keep existing links valid when removing panels or inserting new ones.
+        if panel_id is None:
+            while self.next_id in self.reserved_ids:
+                self.next_id += 1
+            panel_id = self.next_id
             self.next_id += 1
-        panel["id"] = self.next_id
+        self.reserved_ids.add(panel_id)
+        panel["id"] = panel_id
         panel["gridPos"] = {"x": self.x, "y": self.y, "w": w, "h": h}
-        self.next_id += 1
         self.x += w
         self.row_h = max(self.row_h, h)
         self.panels.append(panel)
@@ -594,6 +598,56 @@ def community_panels(layout):
         defaults["custom"].update(showPoints="always", spanNulls=False)
         defaults["decimals"] = 1 if unit == "percent" else 0
         layout.add(panel, 12, 8)
+
+    review_rules = (
+        "Each reviewer counts once per PR per month. A code review with just "
+        "a line comment counts. A general PR comment does not. Approvals, change "
+        "requests and later dismissed reviews all count. No approval is required. "
+        "Excludes authors reviewing their own PRs, bots and unknown accounts. "
+        "The current month is partial."
+    )
+    for panel_id, title, column, color, unit, decimals, description in [
+        (
+            33,
+            "Effective reviewers",
+            "effective_reviewers",
+            AQUA,
+            "none",
+            2,
+            (
+                "Three people reviewing the same PR each get one credit. "
+                "Three equal shares across the month give 3 effective reviewers. "
+                "If one person does nearly all reviews, the value approaches 1. "
+                "Inverse HHI = 1 / sum of squared review shares."
+            ),
+        ),
+        (
+            34,
+            "LOC per effective reviewer",
+            "loc_per_effective_reviewer",
+            ORANGE,
+            "locale",
+            0,
+            (
+                "Month-end clang-tidy source lines divided by the month's "
+                "effective reviewer count (inverse HHI). Uses the latest snapshot "
+                "for this month. Excludes tests, comments and blank lines."
+            ),
+        ),
+    ]:
+        panel = timeseries(
+            title,
+            monthly,
+            "date",
+            {column: (title, color)},
+            unit=unit,
+            description=f"{description}\n\n{review_rules}",
+        )
+        defaults = panel["fieldConfig"]["defaults"]
+        defaults["custom"].update(showPoints="always", spanNulls=False)
+        defaults["decimals"] = decimals
+        panel["options"]["legend"]["showLegend"] = False
+        layout.add(panel, 12, 8, panel_id=panel_id)
     layout.add(
         timeseries(
             "PRs open for over 90 days",

@@ -65,6 +65,8 @@ python3 -m unittest discover -s tests
 Keep `data/cache/prs.jsonl` and `data/cache/prs.jsonl.asof` together.
 The fetcher records the UTC collection time even on days with no changes.
 Rebuilding uses this time for PR ages, open counts and incomplete months.
+The offline rebuild also reads the committed `data/git/loc_monthly.csv`.
+The daily Git collection refreshes that file from the pinned LLVM revision.
 The initial snapshot uses the cache commit timestamp. For an older cache
 without a timestamp, use `python3 -m collect.pr_metrics --prs PATH --as-of
 2026-12-13T18:58:49Z` with its actual capture time. This sets the clock for
@@ -80,6 +82,7 @@ manually with "Re-fetch all pull requests" checked.
 | File | Content |
 |---|---|
 | `git/loc_yearly.csv` | Lines of C/C++ and Python code (sources, tests) and number of checks at each year end |
+| `git/loc_monthly.csv` | clang-tidy source LOC and commit at each UTC month end since September 2023, up to the pinned revision |
 | `git/yearly.csv`, `git/monthly.csv` | Commits, authors, new authors, review links, churn |
 | `git/llvm_yearly.csv` | Authors and commits of the whole monorepo, for comparison |
 | `git/commits.csv` | One row per commit touching clang-tidy code or tests |
@@ -124,6 +127,17 @@ self-reviews are excluded.
   missing identities cannot be recovered from this snapshot.
 - **Active reviewers** counts people who reviewed at least three distinct
   PRs that month.
+- **Effective reviewers** uses all submitted reviews, with no activity threshold.
+  A code review with only a comment counts, as do approvals, requests for
+  changes and later dismissed reviews. General PR discussion is excluded.
+  Each reviewer counts once per PR per month. Three people reviewing the same
+  PR contribute three pairs. If `nᵢ` is each person's distinct PR count, the
+  effective count is `(Σ nᵢ)² / Σ nᵢ²` (inverse Herfindahl–Hirschman index).
+  Three equal shares give 3. More concentrated reviews give a smaller value.
+- **LOC per effective reviewer** divides that month's clang-tidy source
+  lines by the unrounded effective count. Tests, comments and blank lines
+  are excluded. The current month uses the latest available snapshot.
+  Both charts leave a gap when there are no reviews.
 - **PRs reviewed only by the top 3 each month** shows the share of PRs reviewed only by the
   three busiest reviewers in the month. Reviewers are ranked by distinct
   PRs, with ties broken by login. The **review share** chart counts
