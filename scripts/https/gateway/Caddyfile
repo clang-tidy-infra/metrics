@@ -1,0 +1,6 @@
+http://metrics.clang-tidy.com {
+	reverse_proxy grafana:3000 {
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
+	}
+}

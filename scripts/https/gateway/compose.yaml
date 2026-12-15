@@ -1,0 +1,17 @@
+services:
+  grafana:
+    environment:
+      GF_SERVER_DOMAIN: metrics.clang-tidy.com
+      GF_SECURITY_COOKIE_SECURE: "true"
+  caddy:
+    image: caddy:2
+    ports: !reset []
+    volumes:
+      - ../https/Caddyfile:/etc/caddy/Caddyfile:ro
+    networks:
+      default: {}
+      metrics-ingress:
+        aliases: [metrics-gateway]
+networks:
+  metrics-ingress:
+    external: true

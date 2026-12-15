@@ -1,0 +1,8 @@
+
+metrics.clang-tidy.com {
+	reverse_proxy metrics-gateway:80
+}
+
+http://metrics.clang-tidy.com {
+	redir https://metrics.clang-tidy.com{uri} permanent
+}

@@ -562,8 +562,10 @@ def community_panels(layout):
             "none",
             "Reviewed at least 3 distinct PRs",
             BLUE,
-            "People who submitted reviews on at least 3 different clang-tidy PRs "
-            "in the month, regardless of when the PRs were opened.",
+            (
+                "People who submitted reviews on at least 3 different clang-tidy PRs "
+                "in the month, regardless of when the PRs were opened."
+            ),
         ),
         (
             "PRs reviewed only by the top 3 each month",
@@ -571,9 +573,11 @@ def community_panels(layout):
             "percent",
             "Share of PRs reviewed only by the three busiest reviewers",
             VIOLET,
-            "Of PRs reviewed in the month, the percentage reviewed exclusively "
-            "by the three people who reviewed the most distinct PRs that month. "
-            "A PR with any other reviewer in the month is excluded from the numerator.",
+            (
+                "Of PRs reviewed in the month, the percentage reviewed exclusively "
+                "by the three people who reviewed the most distinct PRs that month. "
+                "A PR with any other reviewer in the month is excluded from the numerator."
+            ),
         ),
     ]
     for title, column, unit, label, color, description in metrics:

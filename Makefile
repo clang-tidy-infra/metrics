@@ -46,7 +46,7 @@ format:
 lint:
 	@failed=""; \
 	output=$$(venv/bin/black --check --color . 2>&1) || { echo "$$output"; failed="$$failed black"; }; \
-	output=$$(venv/bin/yamllint -f colored -c .yamllint.yaml .github/ grafana/ 2>&1) || { echo "$$output"; failed="$$failed yamllint"; }; \
+	output=$$(venv/bin/yamllint -f colored -c .yamllint.yaml .github/ grafana/ scripts/https/ 2>&1) || { echo "$$output"; failed="$$failed yamllint"; }; \
 	output=$$(venv/bin/shellcheck --wiki-link-count=0 --color=always scripts/*.sh grafana/*.sh 2>&1) || { echo "$$output"; failed="$$failed shellcheck"; }; \
 	output=$$(venv/bin/validate-pyproject pyproject.toml 2>&1) || { echo "$$output"; failed="$$failed validate-pyproject"; }; \
 	output=$$(FORCE_COLOR=1 venv/bin/ruff check . 2>&1) || { echo "$$output"; failed="$$failed ruff"; }; \

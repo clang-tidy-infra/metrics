@@ -1,0 +1,12 @@
+services:
+  caddy:
+    networks:
+      default: {}
+      metrics-ingress: {}
+    volumes:
+      - ./Caddyfile:/etc/caddy/spredy.caddy:ro
+      - ./edge/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./edge/metrics.caddy:/etc/caddy/metrics.caddy:ro
+networks:
+  metrics-ingress:
+    external: true

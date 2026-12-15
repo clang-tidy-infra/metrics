@@ -154,7 +154,7 @@ On a server:
 3. `make deploy HOST=user@host` (or `grafana/deploy.sh user@host`). Grafana
    then listens on `127.0.0.1:3000` of the server; open it with
    `ssh -L 3000:localhost:3000 user@host`.
-4. For a public URL with HTTPS, point a DNS record at the server, set
+4. If ports 80 and 443 are free, point a DNS record at the server, set
    `GRAFANA_DOMAIN` and `GRAFANA_ROOT_URL` in `.env`, open ports 80 and 443, and
    run `grafana/deploy.sh user@host --https`.
 
@@ -176,6 +176,36 @@ Anonymous visitors can view the dashboard (`GRAFANA_ANONYMOUS=true`). Set it to
 
 To change the dashboard, edit `grafana/make_dashboard.py` and run
 `make dashboard`; the JSON in `grafana/dashboards/` is generated.
+
+### Restoring shared HTTPS for metrics.clang-tidy.com
+
+Deploy Spredy in `~/spredy` first, with its Caddy service listening on ports
+80 and 443. Point the metrics domain at the same host. The server needs
+Docker Compose with `!reset` support, Bash, rsync and OpenSSL. Run this
+command from the repository root using the same SSH account as Spredy.
+
+```bash
+scripts/setup_https.sh user@host
+```
+
+This installs the files in `scripts/https/`, deploys Grafana and connects
+the two Caddy services through the internal `metrics-ingress` network.
+Spredy's Caddy terminates TLS for both domains. The first setup may briefly
+interrupt both sites while Compose recreates that container. Grafana only
+publishes `127.0.0.1:8080` on the host.
+
+On a fresh install the script generates an admin password on the server in
+`~/clang-tidy-metrics/grafana/.env`. On an existing install it backs up the
+file before changing the keys listed in `scripts/https/settings.env` and
+preserves the password and anonymous access setting. It stops if an existing
+Caddy file or Compose override at a managed path differs from the template.
+
+To compare the installed files and validate both configurations without
+restarting services, run `scripts/setup_https.sh user@host --check`.
+Continue deploying Grafana through GitHub Actions. The shared routing files
+live outside the directories synced by `grafana/deploy.sh`. Keep
+`~/spredy/compose.override.yaml` and `~/spredy/edge/` in place when deploying
+Spredy. Use `docker compose` from its directory so the override is loaded.
 
 ## Development
 
