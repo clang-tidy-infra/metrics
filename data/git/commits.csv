@@ -4835,3 +4835,4 @@ c0c5de384912,2026-12-11,chen miao,git+github-pr,251051,0,[clang] Use named modes
 96952d0f308c,2026-12-11,baranov victor,git+github-pr,251133,0,[clang-tidy] Fix single-element initializers in trailing-comma check (#251133)
 ed8030ee7641,2026-12-12,chen miao,git+github-pr,251578,0,[clang][Lex][NFC] Make ArgNeedsPreexpansion a static member function (#251578)
 c5c2796569a7,2026-12-14,daniel krupp,git+github-pr,168691,0,[clang-tidy] New bugprone-unsafe-format-string check (#168691)
+eb604131055c,2026-12-18,harald van dijk,git+github-pr,254227,0,[NFC] Reformat Python files with new formatter (#254227)
