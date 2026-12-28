@@ -20,6 +20,9 @@ services:
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/clang-tidy-metrics.json
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_NEWS_NEWS_FEED_ENABLED: "false"
+      # Visitors only view one dashboard: no Alerting or Help in the menu.
+      GF_UNIFIED_ALERTING_ENABLED: "false"
+      GF_HELP_ENABLED: "false"
     volumes:
       - ./provisioning:/etc/grafana/provisioning:ro
       - ./dashboards:/var/lib/grafana/dashboards:ro

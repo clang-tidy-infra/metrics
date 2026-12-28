@@ -45,14 +45,7 @@
   "annotations": {
     "list": []
   },
-  "links": [
-    {
-      "title": "Data and scripts",
-      "type": "link",
-      "url": "https://github.com/clang-tidy-infra/metrics",
-      "targetBlank": true
-    }
-  ],
+  "links": [],
   "panels": [
     {
       "type": "row",
@@ -373,7 +366,7 @@
     {
       "type": "stat",
       "title": "PRs opened",
-      "description": "For the last calendar year in the time range, year to date if current.",
+      "description": "PRs opened in the time range, including drafts and PRs closed since.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -389,7 +382,7 @@
           "source": "url",
           "parser": "backend",
           "format": "table",
-          "url": "prs/yearly.csv",
+          "url": "prs/prs.csv",
           "url_options": {
             "method": "GET",
             "data": ""
@@ -397,22 +390,19 @@
           "root_selector": "",
           "columns": [
             {
-              "selector": "date",
+              "selector": "created",
               "text": "Time",
               "type": "timestamp"
-            },
-            {
-              "selector": "period",
-              "text": "Period",
-              "type": "string"
-            },
-            {
-              "selector": "opened",
-              "text": "PRs opened",
-              "type": "number"
             }
           ],
-          "filters": []
+          "filters": [],
+          "computed_columns": [
+            {
+              "selector": "1",
+              "text": "Row",
+              "type": "number"
+            }
+          ]
         }
       ],
       "transformations": [
@@ -439,12 +429,6 @@
                     "value": "${__to}"
                   }
                 }
-              },
-              {
-                "fieldName": "PRs opened",
-                "config": {
-                  "id": "isNotNull"
-                }
               }
             ]
           }
@@ -454,23 +438,34 @@
           "options": {
             "sort": [
               {
-                "field": "Time",
-                "desc": true
+                "field": "Time"
               }
             ]
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "cumulativeFunctions",
+            "cumulative": {
+              "field": "Row",
+              "reducer": "sum"
+            },
+            "alias": "PRs opened"
           }
         }
       ],
       "options": {
         "reduceOptions": {
-          "values": true,
-          "limit": 1,
+          "calcs": [
+            "lastNotNull"
+          ],
           "fields": "/^PRs\\ opened$/",
-          "calcs": []
+          "values": false
         },
         "colorMode": "none",
-        "graphMode": "none",
-        "textMode": "value_and_name",
+        "graphMode": "area",
+        "textMode": "value",
         "justifyMode": "center"
       },
       "fieldConfig": {
@@ -482,20 +477,7 @@
             "fixedColor": "#3987e5"
           }
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Period"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "string"
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "id": 5,
       "gridPos": {
@@ -507,7 +489,7 @@
     },
     {
       "type": "timeseries",
-      "title": "Open PRs at the end of each day",
+      "title": "Open PRs",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -661,7 +643,141 @@
     },
     {
       "type": "timeseries",
-      "title": "PRs opened each month: merged, closed or still open now",
+      "title": "PRs open for over 90 days",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "metrics-csv"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "metrics-csv"
+          },
+          "type": "csv",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "prs/backlog_daily.csv",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "at",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "open_non_draft_90d",
+              "text": "Non-draft PRs > 90 days",
+              "type": "number"
+            },
+            {
+              "selector": "unreviewed_non_draft_90d",
+              "text": "Of those, never reviewed",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "Non-draft PRs > 90 days": 1,
+              "Of those, never reviewed": 2
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "barAlignment": 1,
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Non-draft PRs > 90 days"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d95926"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Of those, never reviewed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3987e5"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Daily count, excluding drafts. Age is measured from opening, so these PRs may still be active. Historical points use the latest known draft status.",
+      "id": 19,
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "PRs opened by month",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -836,14 +952,14 @@
       "id": 7,
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 22,
         "w": 24,
         "h": 9
       }
     },
     {
       "type": "timeseries",
-      "title": "Time to first response",
+      "title": "Time to first feedback",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -1010,18 +1126,18 @@
           }
         ]
       },
-      "description": "For PRs opened that month. A response is the first review or comment by anyone other than the PR author, bots excluded; it does not have to come from a reviewer with commit access. Log scale: in a typical month p95 is 20-50 times p50 (up to 300), so a linear axis would flatten p50 to the floor.",
+      "description": "For PRs opened that month. Feedback is the first review or comment by anyone other than the PR author, bots excluded; it does not have to come from a reviewer with commit access. Log scale: in a typical month p95 is 20-50 times p50 (up to 300), so a linear axis would flatten p50 to the floor.",
       "id": 8,
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 31,
         "w": 8,
         "h": 8
       }
     },
     {
       "type": "timeseries",
-      "title": "Time from open to merge",
+      "title": "Time to merge",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -1192,14 +1308,14 @@
       "id": 9,
       "gridPos": {
         "x": 8,
-        "y": 23,
+        "y": 31,
         "w": 8,
         "h": 8
       }
     },
     {
       "type": "timeseries",
-      "title": "without response in a week",
+      "title": "No feedback in a week",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -1328,32 +1444,31 @@
           }
         ]
       },
-      "description": "A response is the first review or comment by anyone other than the PR author, bots excluded; it does not have to come from a reviewer with commit access. A PR counts once it is 7 days old, so the current month covers only its first days. A month has 30-100 PRs, so one PR moves the bar by 1-3 points.",
+      "description": "Feedback is the first review or comment by anyone other than the PR author, bots excluded; it does not have to come from a reviewer with commit access. A PR counts once it is 7 days old, so the current month covers only its first days. A month has 30-100 PRs, so one PR moves the bar by 1-3 points.",
       "id": 10,
       "gridPos": {
         "x": 16,
-        "y": 23,
+        "y": 31,
         "w": 8,
         "h": 8
       }
     },
     {
       "type": "row",
-      "title": "Community Health",
+      "title": "Reviewers",
       "collapsed": false,
       "panels": [],
       "id": 11,
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 39,
         "w": 24,
         "h": 1
       }
     },
     {
-      "type": "status-history",
-      "title": "Monthly review activity · Top 15 reviewers",
-      "description": "Rows show GitHub logins ranked by the sum of monthly counts in the selected range. Each PR counts once per reviewer per month of review. Gray cells mean no reviews. The current month is partial.",
+      "type": "timeseries",
+      "title": "Active reviewers",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -1369,7 +1484,7 @@
           "source": "url",
           "parser": "backend",
           "format": "table",
-          "url": "prs/reviewer_activity.csv",
+          "url": "prs/community_monthly.csv",
           "url_options": {
             "method": "GET",
             "data": ""
@@ -1382,13 +1497,8 @@
               "type": "timestamp"
             },
             {
-              "selector": "reviewer",
-              "text": "Reviewer",
-              "type": "string"
-            },
-            {
-              "selector": "reviewed",
-              "text": "PRs",
+              "selector": "active_reviewers",
+              "text": "Reviewed at least 3 distinct PRs",
               "type": "number"
             }
           ],
@@ -1397,166 +1507,82 @@
       ],
       "transformations": [
         {
-          "id": "filterByValue",
-          "options": {
-            "type": "include",
-            "match": "all",
-            "filters": [
-              {
-                "fieldName": "Time",
-                "config": {
-                  "id": "greaterOrEqual",
-                  "options": {
-                    "value": "${__from}"
-                  }
-                }
-              },
-              {
-                "fieldName": "Time",
-                "config": {
-                  "id": "lowerOrEqual",
-                  "options": {
-                    "value": "${__to}"
-                  }
-                }
-              }
-            ]
-          }
-        },
-        {
-          "id": "groupingToMatrix",
-          "options": {
-            "rowField": "Reviewer",
-            "columnField": "Time",
-            "valueField": "PRs",
-            "emptyValue": "zero"
-          }
-        },
-        {
-          "id": "calculateField",
-          "options": {
-            "mode": "reduceRow",
-            "reduce": {
-              "reducer": "sum"
-            },
-            "alias": "Total"
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Total",
-                "desc": true
-              }
-            ]
-          }
-        },
-        {
-          "id": "limit",
-          "options": {
-            "limitField": 15
-          }
-        },
-        {
           "id": "organize",
           "options": {
-            "excludeByName": {
-              "Total": true
+            "indexByName": {
+              "Time": 0,
+              "Reviewed at least 3 distinct PRs": 1
             },
-            "renameByName": {
-              "Reviewer\\Time": "Reviewer"
-            }
-          }
-        },
-        {
-          "id": "transpose",
-          "options": {
-            "firstFieldName": "Time",
-            "emptyValue": "null"
-          }
-        },
-        {
-          "id": "convertFieldType",
-          "options": {
-            "conversions": [
-              {
-                "targetField": "Time",
-                "destinationType": "time",
-                "dateFormat": "x"
-              }
-            ]
+            "excludeByName": {}
           }
         }
       ],
       "options": {
-        "showValue": "never",
-        "rowHeight": 0.88,
-        "colWidth": 0.93,
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": true
         },
         "tooltip": {
-          "mode": "single"
+          "mode": "multi",
+          "sort": "none"
         }
       },
       "fieldConfig": {
         "defaults": {
-          "color": {
-            "mode": "thresholds"
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "barAlignment": 1,
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "pointSize": 4,
+            "showPoints": "always",
+            "spanNulls": false,
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "scaleDistribution": {
+              "type": "linear"
+            }
           },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reviewed at least 3 distinct PRs"
+            },
+            "properties": [
               {
-                "color": "#292e36",
-                "value": null
-              },
-              {
-                "color": "#214a78",
-                "value": 1
-              },
-              {
-                "color": "#2767a3",
-                "value": 3
-              },
-              {
-                "color": "#3987e5",
-                "value": 10
-              },
-              {
-                "color": "#84b9f3",
-                "value": 20
-              },
-              {
-                "color": "#cce3fd",
-                "value": 40
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3987e5"
+                }
               }
             ]
-          },
-          "custom": {
-            "fillOpacity": 100,
-            "lineWidth": 0
-          },
-          "decimals": 0,
-          "noValue": ""
-        },
-        "overrides": []
+          }
+        ]
       },
-      "id": 14,
+      "description": "People who submitted reviews on at least 3 different clang-tidy PRs in the month, regardless of when the PRs were opened. The current month is partial. Bots, unidentified accounts and self-reviews are excluded.",
+      "id": 17,
       "gridPos": {
         "x": 0,
-        "y": 32,
-        "w": 24,
-        "h": 13
+        "y": 40,
+        "w": 12,
+        "h": 8
       }
     },
     {
       "type": "timeseries",
-      "title": "Reviewers by monthly PR count",
+      "title": "Reviewers by PR count",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -1748,811 +1774,18 @@
           }
         ]
       },
-      "description": "Each reviewer is counted once per month, grouped by the number of distinct PRs they reviewed. Includes all reviewers, not just the top 15. The current month is partial.",
+      "description": "Each reviewer is counted once per month, grouped by the number of distinct PRs they reviewed. Includes all reviewers, not just the 15 in Review activity. The current month is partial.",
       "id": 15,
       "gridPos": {
-        "x": 0,
-        "y": 45,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Merged PRs by number of approvers",
-      "datasource": {
-        "type": "yesoreyeram-infinity-datasource",
-        "uid": "metrics-csv"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "yesoreyeram-infinity-datasource",
-            "uid": "metrics-csv"
-          },
-          "type": "csv",
-          "source": "url",
-          "parser": "backend",
-          "format": "table",
-          "url": "prs/community_monthly.csv",
-          "url_options": {
-            "method": "GET",
-            "data": ""
-          },
-          "root_selector": "",
-          "columns": [
-            {
-              "selector": "date",
-              "text": "Time",
-              "type": "timestamp"
-            },
-            {
-              "selector": "merged_0_approvers",
-              "text": "0",
-              "type": "number"
-            },
-            {
-              "selector": "merged_1_approver",
-              "text": "1",
-              "type": "number"
-            },
-            {
-              "selector": "merged_2_approvers",
-              "text": "2",
-              "type": "number"
-            },
-            {
-              "selector": "merged_3_plus_approvers",
-              "text": "3+",
-              "type": "number"
-            }
-          ],
-          "filters": []
-        }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "Time": 0,
-              "0": 1,
-              "1": 2,
-              "2": 3,
-              "3+": 4
-            },
-            "excludeByName": {}
-          }
-        },
-        {
-          "id": "filterByValue",
-          "options": {
-            "type": "include",
-            "match": "all",
-            "filters": [
-              {
-                "fieldName": "Time",
-                "config": {
-                  "id": "greaterOrEqual",
-                  "options": {
-                    "value": "${__from}"
-                  }
-                }
-              },
-              {
-                "fieldName": "Time",
-                "config": {
-                  "id": "lowerOrEqual",
-                  "options": {
-                    "value": "${__to}"
-                  }
-                }
-              }
-            ]
-          }
-        }
-      ],
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "custom": {
-            "drawStyle": "bars",
-            "barAlignment": 1,
-            "lineWidth": 2,
-            "fillOpacity": 60,
-            "pointSize": 4,
-            "showPoints": "never",
-            "spanNulls": true,
-            "axisSoftMin": 0,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            },
-            "scaleDistribution": {
-              "type": "linear"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "0"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#d95926"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "1"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#3987e5"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "2"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#199e70"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "3+"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#9085e9"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "description": "PRs grouped by merge month. Counts distinct people who submitted an APPROVED review by merge time. Repeat approvals count once. Excludes comments, changes requested, dismissed reviews, bots, unknown logins and the PR author. The current month is partial.",
-      "id": 16,
-      "gridPos": {
         "x": 12,
-        "y": 45,
+        "y": 40,
         "w": 12,
         "h": 8
       }
     },
     {
       "type": "timeseries",
-      "title": "Active reviewers by month",
-      "datasource": {
-        "type": "yesoreyeram-infinity-datasource",
-        "uid": "metrics-csv"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "yesoreyeram-infinity-datasource",
-            "uid": "metrics-csv"
-          },
-          "type": "csv",
-          "source": "url",
-          "parser": "backend",
-          "format": "table",
-          "url": "prs/community_monthly.csv",
-          "url_options": {
-            "method": "GET",
-            "data": ""
-          },
-          "root_selector": "",
-          "columns": [
-            {
-              "selector": "date",
-              "text": "Time",
-              "type": "timestamp"
-            },
-            {
-              "selector": "active_reviewers",
-              "text": "Reviewed at least 3 distinct PRs",
-              "type": "number"
-            }
-          ],
-          "filters": []
-        }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "Time": 0,
-              "Reviewed at least 3 distinct PRs": 1
-            },
-            "excludeByName": {}
-          }
-        }
-      ],
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "custom": {
-            "drawStyle": "line",
-            "barAlignment": 1,
-            "lineWidth": 2,
-            "fillOpacity": 8,
-            "pointSize": 4,
-            "showPoints": "always",
-            "spanNulls": false,
-            "axisSoftMin": 0,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            },
-            "scaleDistribution": {
-              "type": "linear"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "decimals": 0
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Reviewed at least 3 distinct PRs"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#3987e5"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "description": "People who submitted reviews on at least 3 different clang-tidy PRs in the month, regardless of when the PRs were opened. The current month is partial. Bots, unidentified accounts and self-reviews are excluded.",
-      "id": 17,
-      "gridPos": {
-        "x": 0,
-        "y": 53,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "PRs reviewed only by the top 3 each month",
-      "datasource": {
-        "type": "yesoreyeram-infinity-datasource",
-        "uid": "metrics-csv"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "yesoreyeram-infinity-datasource",
-            "uid": "metrics-csv"
-          },
-          "type": "csv",
-          "source": "url",
-          "parser": "backend",
-          "format": "table",
-          "url": "prs/community_monthly.csv",
-          "url_options": {
-            "method": "GET",
-            "data": ""
-          },
-          "root_selector": "",
-          "columns": [
-            {
-              "selector": "date",
-              "text": "Time",
-              "type": "timestamp"
-            },
-            {
-              "selector": "top3_only_pct",
-              "text": "Share of PRs reviewed only by the three busiest reviewers",
-              "type": "number"
-            }
-          ],
-          "filters": []
-        }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "Time": 0,
-              "Share of PRs reviewed only by the three busiest reviewers": 1
-            },
-            "excludeByName": {}
-          }
-        }
-      ],
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "custom": {
-            "drawStyle": "line",
-            "barAlignment": 1,
-            "lineWidth": 2,
-            "fillOpacity": 8,
-            "pointSize": 4,
-            "showPoints": "always",
-            "spanNulls": false,
-            "axisSoftMin": 0,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            },
-            "scaleDistribution": {
-              "type": "linear"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "decimals": 1
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Share of PRs reviewed only by the three busiest reviewers"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#9085e9"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "description": "Of PRs reviewed in the month, the percentage reviewed exclusively by the three people who reviewed the most distinct PRs that month. A PR with any other reviewer in the month is excluded from the numerator. The current month is partial. Bots, unidentified accounts and self-reviews are excluded.",
-      "id": 18,
-      "gridPos": {
-        "x": 12,
-        "y": 53,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Effective reviewers",
-      "datasource": {
-        "type": "yesoreyeram-infinity-datasource",
-        "uid": "metrics-csv"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "yesoreyeram-infinity-datasource",
-            "uid": "metrics-csv"
-          },
-          "type": "csv",
-          "source": "url",
-          "parser": "backend",
-          "format": "table",
-          "url": "prs/community_monthly.csv",
-          "url_options": {
-            "method": "GET",
-            "data": ""
-          },
-          "root_selector": "",
-          "columns": [
-            {
-              "selector": "date",
-              "text": "Time",
-              "type": "timestamp"
-            },
-            {
-              "selector": "effective_reviewers",
-              "text": "Effective reviewers",
-              "type": "number"
-            }
-          ],
-          "filters": []
-        }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "Time": 0,
-              "Effective reviewers": 1
-            },
-            "excludeByName": {}
-          }
-        }
-      ],
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": false
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "custom": {
-            "drawStyle": "line",
-            "barAlignment": 1,
-            "lineWidth": 2,
-            "fillOpacity": 8,
-            "pointSize": 4,
-            "showPoints": "always",
-            "spanNulls": false,
-            "axisSoftMin": 0,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            },
-            "scaleDistribution": {
-              "type": "linear"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "decimals": 2
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Effective reviewers"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#199e70"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "description": "Three people reviewing the same PR each get one credit. Three equal shares across the month give 3 effective reviewers. If one person does nearly all reviews, the value approaches 1. Inverse HHI = 1 / sum of squared review shares.\n\nEach reviewer counts once per PR per month. A code review with just a line comment counts. A general PR comment does not. Approvals, change requests and later dismissed reviews all count. No approval is required. Excludes authors reviewing their own PRs, bots and unknown accounts. The current month is partial.",
-      "id": 33,
-      "gridPos": {
-        "x": 0,
-        "y": 61,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "LOC per effective reviewer",
-      "datasource": {
-        "type": "yesoreyeram-infinity-datasource",
-        "uid": "metrics-csv"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "yesoreyeram-infinity-datasource",
-            "uid": "metrics-csv"
-          },
-          "type": "csv",
-          "source": "url",
-          "parser": "backend",
-          "format": "table",
-          "url": "prs/community_monthly.csv",
-          "url_options": {
-            "method": "GET",
-            "data": ""
-          },
-          "root_selector": "",
-          "columns": [
-            {
-              "selector": "date",
-              "text": "Time",
-              "type": "timestamp"
-            },
-            {
-              "selector": "loc_per_effective_reviewer",
-              "text": "LOC per effective reviewer",
-              "type": "number"
-            }
-          ],
-          "filters": []
-        }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "Time": 0,
-              "LOC per effective reviewer": 1
-            },
-            "excludeByName": {}
-          }
-        }
-      ],
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": false
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "locale",
-          "custom": {
-            "drawStyle": "line",
-            "barAlignment": 1,
-            "lineWidth": 2,
-            "fillOpacity": 8,
-            "pointSize": 4,
-            "showPoints": "always",
-            "spanNulls": false,
-            "axisSoftMin": 0,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            },
-            "scaleDistribution": {
-              "type": "linear"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "decimals": 0
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "LOC per effective reviewer"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#d95926"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "description": "Month-end clang-tidy source lines divided by the month's effective reviewer count (inverse HHI). Uses the latest snapshot for this month. Excludes tests, comments and blank lines.\n\nEach reviewer counts once per PR per month. A code review with just a line comment counts. A general PR comment does not. Approvals, change requests and later dismissed reviews all count. No approval is required. Excludes authors reviewing their own PRs, bots and unknown accounts. The current month is partial.",
-      "id": 34,
-      "gridPos": {
-        "x": 12,
-        "y": 61,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "PRs open for over 90 days",
-      "datasource": {
-        "type": "yesoreyeram-infinity-datasource",
-        "uid": "metrics-csv"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "yesoreyeram-infinity-datasource",
-            "uid": "metrics-csv"
-          },
-          "type": "csv",
-          "source": "url",
-          "parser": "backend",
-          "format": "table",
-          "url": "prs/backlog_daily.csv",
-          "url_options": {
-            "method": "GET",
-            "data": ""
-          },
-          "root_selector": "",
-          "columns": [
-            {
-              "selector": "at",
-              "text": "Time",
-              "type": "timestamp"
-            },
-            {
-              "selector": "open_non_draft_90d",
-              "text": "Non-draft PRs > 90 days",
-              "type": "number"
-            },
-            {
-              "selector": "unreviewed_non_draft_90d",
-              "text": "Of those, never reviewed",
-              "type": "number"
-            }
-          ],
-          "filters": []
-        }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "Time": 0,
-              "Non-draft PRs > 90 days": 1,
-              "Of those, never reviewed": 2
-            },
-            "excludeByName": {}
-          }
-        }
-      ],
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "custom": {
-            "drawStyle": "line",
-            "barAlignment": 1,
-            "lineWidth": 2,
-            "fillOpacity": 8,
-            "pointSize": 4,
-            "showPoints": "never",
-            "spanNulls": true,
-            "axisSoftMin": 0,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            },
-            "scaleDistribution": {
-              "type": "linear"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Non-draft PRs > 90 days"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#d95926"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Of those, never reviewed"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#3987e5"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "description": "Daily count, excluding drafts. Age is measured from opening, so these PRs may still be active. Historical points use the latest known draft status.",
-      "id": 19,
-      "gridPos": {
-        "x": 0,
-        "y": 69,
-        "w": 24,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "PR authors and reviewers per month",
+      "title": "PR authors and reviewers",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -2769,14 +2002,960 @@
       "id": 21,
       "gridPos": {
         "x": 0,
-        "y": 77,
+        "y": 48,
         "w": 24,
         "h": 8
       }
     },
     {
+      "type": "status-history",
+      "title": "Review activity",
+      "description": "The 15 busiest reviewers: GitHub logins ranked by the sum of monthly counts in the selected range. Each PR counts once per reviewer per month of review. Gray cells mean no reviews. The current month is partial.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "metrics-csv"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "metrics-csv"
+          },
+          "type": "csv",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "prs/reviewer_activity.csv",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "reviewer",
+              "text": "Reviewer",
+              "type": "string"
+            },
+            {
+              "selector": "reviewed",
+              "text": "PRs",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": "${__from}"
+                  }
+                }
+              },
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "lowerOrEqual",
+                  "options": {
+                    "value": "${__to}"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "rowField": "Reviewer",
+            "columnField": "Time",
+            "valueField": "PRs",
+            "emptyValue": "zero"
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "reduceRow",
+            "reduce": {
+              "reducer": "sum"
+            },
+            "alias": "Total"
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Total",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 15
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Total": true
+            },
+            "renameByName": {
+              "Reviewer\\Time": "Reviewer"
+            }
+          }
+        },
+        {
+          "id": "transpose",
+          "options": {
+            "firstFieldName": "Time",
+            "emptyValue": "null"
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "Time",
+                "destinationType": "time",
+                "dateFormat": "x"
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showValue": "never",
+        "rowHeight": 0.88,
+        "colWidth": 0.93,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#292e36",
+                "value": null
+              },
+              {
+                "color": "#214a78",
+                "value": 1
+              },
+              {
+                "color": "#2767a3",
+                "value": 3
+              },
+              {
+                "color": "#3987e5",
+                "value": 10
+              },
+              {
+                "color": "#84b9f3",
+                "value": 20
+              },
+              {
+                "color": "#cce3fd",
+                "value": 40
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 100,
+            "lineWidth": 0
+          },
+          "decimals": 0,
+          "noValue": ""
+        },
+        "overrides": []
+      },
+      "id": 14,
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 24,
+        "h": 13
+      }
+    },
+    {
+      "type": "table",
+      "title": "Reviewers: PRs reviewed",
+      "description": "A PR counts for a reviewer if they submitted at least one review on it (approve, request changes or review comment). The author and bots are excluded. PRs are counted in the year they were opened.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "metrics-csv"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "metrics-csv"
+          },
+          "type": "csv",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "prs/reviewers.csv",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "reviewer",
+              "text": "Reviewer",
+              "type": "string"
+            },
+            {
+              "selector": "total_reviewed",
+              "text": "Total",
+              "type": "number"
+            },
+            {
+              "selector": "2023_reviewed",
+              "text": "2023",
+              "type": "number"
+            },
+            {
+              "selector": "2024_reviewed",
+              "text": "2024",
+              "type": "number"
+            },
+            {
+              "selector": "2025_reviewed",
+              "text": "2025",
+              "type": "number"
+            },
+            {
+              "selector": "2026_reviewed",
+              "text": "2026",
+              "type": "number"
+            },
+            {
+              "selector": "2027_reviewed",
+              "text": "2027",
+              "type": "number"
+            },
+            {
+              "selector": "2028_reviewed",
+              "text": "2028",
+              "type": "number"
+            },
+            {
+              "selector": "2029_reviewed",
+              "text": "2029",
+              "type": "number"
+            },
+            {
+              "selector": "2030_reviewed",
+              "text": "2030",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Total",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 25
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Reviewer": 0,
+              "Total": 1,
+              "2023": 2,
+              "2024": 3,
+              "2025": 4,
+              "2026": 5,
+              "2027": 6,
+              "2028": 7,
+              "2029": 8,
+              "2030": 9
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "color-background",
+              "mode": "gradient"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#184f95",
+                "value": 20
+              },
+              {
+                "color": "#256abf",
+                "value": 100
+              },
+              {
+                "color": "#3987e5",
+                "value": 200
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": ""
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reviewer"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "id": 24,
+      "gridPos": {
+        "x": 0,
+        "y": 69,
+        "w": 24,
+        "h": 12
+      }
+    },
+    {
+      "type": "row",
+      "title": "Review concentration",
+      "collapsed": false,
+      "panels": [],
+      "id": 35,
+      "gridPos": {
+        "x": 0,
+        "y": 81,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
       "type": "timeseries",
-      "title": "Top reviewers' share of reviews per month",
+      "title": "Effective reviewers = 1 / Σ (review share)²",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "metrics-csv"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "metrics-csv"
+          },
+          "type": "csv",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "prs/community_monthly.csv",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "effective_reviewers",
+              "text": "Effective reviewers",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "Effective reviewers": 1
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "barAlignment": 1,
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "pointSize": 4,
+            "showPoints": "always",
+            "spanNulls": false,
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 2
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Effective reviewers"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#199e70"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Three people reviewing the same PR each get one credit. Three equal shares across the month give 3 effective reviewers. If one person does nearly all reviews, the value approaches 1. Inverse HHI = 1 / sum of squared review shares.\n\nEach reviewer counts once per PR per month. A code review with just a line comment counts. A general PR comment does not. Approvals, change requests and later dismissed reviews all count. No approval is required. Excludes authors reviewing their own PRs, bots and unknown accounts. The current month is partial.",
+      "id": 33,
+      "gridPos": {
+        "x": 0,
+        "y": 82,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "LOC per effective reviewer = source LOC / effective reviewers",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "metrics-csv"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "metrics-csv"
+          },
+          "type": "csv",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "prs/community_monthly.csv",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "loc_per_effective_reviewer",
+              "text": "LOC per effective reviewer",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "LOC per effective reviewer": 1
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "custom": {
+            "drawStyle": "line",
+            "barAlignment": 1,
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "pointSize": 4,
+            "showPoints": "always",
+            "spanNulls": false,
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "LOC per effective reviewer"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d95926"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Month-end clang-tidy source lines divided by the month's effective reviewer count (inverse HHI). Uses the latest snapshot for this month. Excludes tests, comments and blank lines.\n\nEach reviewer counts once per PR per month. A code review with just a line comment counts. A general PR comment does not. Approvals, change requests and later dismissed reviews all count. No approval is required. Excludes authors reviewing their own PRs, bots and unknown accounts. The current month is partial.",
+      "id": 34,
+      "gridPos": {
+        "x": 12,
+        "y": 82,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "PRs reviewed only by the top 3",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "metrics-csv"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "metrics-csv"
+          },
+          "type": "csv",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "prs/community_monthly.csv",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "top3_only_pct",
+              "text": "Share of PRs reviewed only by the three busiest reviewers",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "Share of PRs reviewed only by the three busiest reviewers": 1
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "barAlignment": 1,
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "pointSize": 4,
+            "showPoints": "always",
+            "spanNulls": false,
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share of PRs reviewed only by the three busiest reviewers"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9085e9"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Of PRs reviewed in the month, the percentage reviewed exclusively by the three people who reviewed the most distinct PRs that month. A PR with any other reviewer in the month is excluded from the numerator. The current month is partial. Bots, unidentified accounts and self-reviews are excluded.",
+      "id": 18,
+      "gridPos": {
+        "x": 0,
+        "y": 90,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Merged PRs by approver count",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "metrics-csv"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "metrics-csv"
+          },
+          "type": "csv",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "prs/community_monthly.csv",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "merged_0_approvers",
+              "text": "0",
+              "type": "number"
+            },
+            {
+              "selector": "merged_1_approver",
+              "text": "1",
+              "type": "number"
+            },
+            {
+              "selector": "merged_2_approvers",
+              "text": "2",
+              "type": "number"
+            },
+            {
+              "selector": "merged_3_plus_approvers",
+              "text": "3+",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "0": 1,
+              "1": 2,
+              "2": 3,
+              "3+": 4
+            },
+            "excludeByName": {}
+          }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": "${__from}"
+                  }
+                }
+              },
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "lowerOrEqual",
+                  "options": {
+                    "value": "${__to}"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "bars",
+            "barAlignment": 1,
+            "lineWidth": 2,
+            "fillOpacity": 60,
+            "pointSize": 4,
+            "showPoints": "never",
+            "spanNulls": true,
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "0"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d95926"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "1"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3987e5"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "2"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#199e70"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "3+"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9085e9"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "PRs grouped by merge month. Counts distinct people who submitted an APPROVED review by merge time. Repeat approvals count once. Excludes comments, changes requested, dismissed reviews, bots, unknown logins and the PR author. The current month is partial.",
+      "id": 16,
+      "gridPos": {
+        "x": 12,
+        "y": 90,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Top reviewers' share of reviews",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -3001,193 +3180,9 @@
       "id": 23,
       "gridPos": {
         "x": 0,
-        "y": 85,
+        "y": 98,
         "w": 24,
         "h": 8
-      }
-    },
-    {
-      "type": "table",
-      "title": "Reviewers: PRs reviewed per year",
-      "description": "A PR counts for a reviewer if they submitted at least one review on it (approve, request changes or review comment). The author and bots are excluded. PRs are counted in the year they were opened.",
-      "datasource": {
-        "type": "yesoreyeram-infinity-datasource",
-        "uid": "metrics-csv"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "yesoreyeram-infinity-datasource",
-            "uid": "metrics-csv"
-          },
-          "type": "csv",
-          "source": "url",
-          "parser": "backend",
-          "format": "table",
-          "url": "prs/reviewers.csv",
-          "url_options": {
-            "method": "GET",
-            "data": ""
-          },
-          "root_selector": "",
-          "columns": [
-            {
-              "selector": "reviewer",
-              "text": "Reviewer",
-              "type": "string"
-            },
-            {
-              "selector": "total_reviewed",
-              "text": "Total",
-              "type": "number"
-            },
-            {
-              "selector": "2023_reviewed",
-              "text": "2023",
-              "type": "number"
-            },
-            {
-              "selector": "2024_reviewed",
-              "text": "2024",
-              "type": "number"
-            },
-            {
-              "selector": "2025_reviewed",
-              "text": "2025",
-              "type": "number"
-            },
-            {
-              "selector": "2026_reviewed",
-              "text": "2026",
-              "type": "number"
-            },
-            {
-              "selector": "2027_reviewed",
-              "text": "2027",
-              "type": "number"
-            },
-            {
-              "selector": "2028_reviewed",
-              "text": "2028",
-              "type": "number"
-            },
-            {
-              "selector": "2029_reviewed",
-              "text": "2029",
-              "type": "number"
-            },
-            {
-              "selector": "2030_reviewed",
-              "text": "2030",
-              "type": "number"
-            }
-          ],
-          "filters": []
-        }
-      ],
-      "transformations": [
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Total",
-                "desc": true
-              }
-            ]
-          }
-        },
-        {
-          "id": "limit",
-          "options": {
-            "limitField": 25
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "Reviewer": 0,
-              "Total": 1,
-              "2023": 2,
-              "2024": 3,
-              "2025": 4,
-              "2026": 5,
-              "2027": 6,
-              "2028": 7,
-              "2029": 8,
-              "2030": 9
-            },
-            "excludeByName": {}
-          }
-        }
-      ],
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "footer": {
-          "show": false
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "align": "auto",
-            "cellOptions": {
-              "type": "color-background",
-              "mode": "gradient"
-            }
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "#184f95",
-                "value": 20
-              },
-              {
-                "color": "#256abf",
-                "value": 100
-              },
-              {
-                "color": "#3987e5",
-                "value": 200
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          },
-          "noValue": ""
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Reviewer"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "auto"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "id": 24,
-      "gridPos": {
-        "x": 0,
-        "y": 93,
-        "w": 24,
-        "h": 12
       }
     },
     {
@@ -3198,14 +3193,14 @@
       "id": 25,
       "gridPos": {
         "x": 0,
-        "y": 105,
+        "y": 106,
         "w": 24,
         "h": 1
       }
     },
     {
       "type": "barchart",
-      "title": "clang-tidy commit authors per year",
+      "title": "Commit authors",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -3345,14 +3340,14 @@
       "id": 26,
       "gridPos": {
         "x": 0,
-        "y": 106,
+        "y": 107,
         "w": 12,
         "h": 8
       }
     },
     {
       "type": "barchart",
-      "title": "clang-tidy commit authors by number of commits",
+      "title": "Commit authors by commit count",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -3523,14 +3518,14 @@
       "id": 27,
       "gridPos": {
         "x": 12,
-        "y": 106,
+        "y": 107,
         "w": 12,
         "h": 8
       }
     },
     {
       "type": "barchart",
-      "title": "Commits to clang-tidy code and tests per year",
+      "title": "Commits to code and tests",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -3701,14 +3696,14 @@
       "id": 28,
       "gridPos": {
         "x": 0,
-        "y": 114,
+        "y": 115,
         "w": 12,
         "h": 8
       }
     },
     {
       "type": "barchart",
-      "title": "clang-tidy checks",
+      "title": "Checks",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -3808,14 +3803,14 @@
       "id": 29,
       "gridPos": {
         "x": 12,
-        "y": 114,
+        "y": 115,
         "w": 12,
         "h": 8
       }
     },
     {
       "type": "barchart",
-      "title": "clang-tidy lines of code",
+      "title": "Lines of code",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -3940,14 +3935,14 @@
       "id": 30,
       "gridPos": {
         "x": 0,
-        "y": 122,
+        "y": 123,
         "w": 12,
         "h": 8
       }
     },
     {
       "type": "barchart",
-      "title": "clang-tidy lines of code: net change per month",
+      "title": "Lines of code: net change",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -4099,14 +4094,14 @@
       "id": 31,
       "gridPos": {
         "x": 12,
-        "y": 122,
+        "y": 123,
         "w": 12,
         "h": 8
       }
     },
     {
       "type": "barchart",
-      "title": "clang-tidy commits per month by kind",
+      "title": "Commits by kind",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -4406,7 +4401,7 @@
       "id": 32,
       "gridPos": {
         "x": 0,
-        "y": 130,
+        "y": 131,
         "w": 24,
         "h": 9
       }
