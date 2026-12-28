@@ -44,10 +44,7 @@ TOP_COLORS = ("#1757ac", "#257de0", "#519ced", "#84b9f3", "#cce3fd")
 DEPTH_COLORS = ("#b6d5f8", "#519ced", "#1757ac")
 # Percentile lines p50, p75, p90, p95: nested too, same ramp in 4 steps.
 PCT_COLORS = ("#1757ac", "#338ced", "#84b9f3", "#cce3fd")
-LOG_SCALE = (
-    "Log scale: in a typical month p95 is 20-50 times p50 (up to 300), so a "
-    "linear axis would flatten p50 to the floor."
-)
+LOG_SCALE = "Log scale."
 
 
 def percentiles(column):
@@ -370,10 +367,9 @@ def reviewers_table():
     return {
         "type": "table",
         "title": "Reviewers: PRs reviewed",
-        "description": "A PR counts for a reviewer if they submitted at least one "
-        "review on it (approve, request changes or review comment). "
-        "The author and bots are excluded. PRs are counted in the year they "
-        "were opened.",
+        "description": "PRs each person reviewed: approved, requested changes or left a "
+        "review comment. Counted by the year the PR was opened. Authors and"
+        " bots don't count.",
         "datasource": DS,
         "targets": [query("prs/reviewers.csv", cols)],
         "transformations": [
@@ -402,15 +398,14 @@ def reviewers_table():
 
 
 FEEDBACK = (
-    "Feedback is the first review or comment by anyone other than the PR "
-    "author, bots excluded; it does not have to come from a reviewer with "
-    "commit access."
+    "Feedback is the first review or comment from anyone but the "
+    "author, not only maintainers. Bots don't count."
 )
 REGULAR_REVIEWERS = "Reviewers (3+ PRs reviewed per month)"
-SNAPSHOT = "At the end of each year; the current year shows today's value."
+SNAPSHOT = "Taken at the end of each year; the current year shows today."
 # Matches SRC_PATHS and TEST_PATHS in collect/git_metrics.py.
 CLANG_TIDY_PATHS = (
-    "Sources: clang-tools-extra/clang-tidy (checks, core, tools). Tests: "
+    "Sources: clang-tools-extra/clang-tidy. Tests: "
     "clang-tools-extra/test/clang-tidy and unittests/clang-tidy."
 )
 
@@ -425,9 +420,9 @@ def reviewer_heatmap():
     return {
         "type": "status-history",
         "title": "Review activity",
-        "description": "The 15 busiest reviewers: GitHub logins ranked by the sum of "
-        "monthly counts in the selected range. Each PR counts once per reviewer per month of "
-        "review. Gray cells mean no reviews. The current month is partial.",
+        "description": "The 15 busiest reviewers in the range. Each cell is how many PRs "
+        "they reviewed that month. Gray means none. The current month is "
+        "partial.",
         "datasource": DS,
         "targets": [query("prs/reviewer_activity.csv", cols)],
         "transformations": [
@@ -505,8 +500,8 @@ def reviewer_heatmap():
     }
 
 
-def line_metrics(layout, monthly, metrics):
-    """Monthly lines with points, one 12-wide panel each. metrics: (panel id,
+def line_metrics(layout, monthly, metrics, w=12):
+    """Monthly lines with points, one w-wide panel each. metrics: (panel id,
     title, column, unit, legend label, color, description)."""
     for panel_id, title, column, unit, label, color, description in metrics:
         panel = timeseries(
@@ -515,13 +510,13 @@ def line_metrics(layout, monthly, metrics):
             "date",
             {column: (label, color)},
             unit=unit,
-            description=description + " The current month is partial. "
-            "Bots, unidentified accounts and self-reviews are excluded.",
+            description=f"{description} Bots, unknown accounts and self-reviews "
+            "don't count. The current month is partial.",
         )
         defaults = panel["fieldConfig"]["defaults"]
         defaults["custom"].update(showPoints="always", spanNulls=False)
         defaults["decimals"] = 1 if unit == "percent" else 0
-        layout.add(panel, 12, 8, panel_id=panel_id)
+        layout.add(panel, w, 8, panel_id=panel_id)
 
 
 # The panels below keep the ids they had in one "Community Health" section,
@@ -540,13 +535,10 @@ def reviewer_panels(layout):
                 "none",
                 "Reviewed at least 3 distinct PRs",
                 BLUE,
-                (
-                    "People who submitted reviews on at least 3 different "
-                    "clang-tidy PRs in the month, regardless of when the PRs "
-                    "were opened."
-                ),
+                "People who reviewed 3+ PRs that month.",
             )
         ],
+        w=8,
     )
     layout.add(
         timeseries(
@@ -561,15 +553,15 @@ def reviewer_panels(layout):
             },
             bars=True,
             stack=True,
-            description="Each reviewer is counted once per month, grouped by the "
-            "number of distinct PRs they reviewed. Includes all reviewers, not "
-            "just the 15 in Review activity. The current month is partial.",
+            description="Reviewers each month, grouped by how many PRs they reviewed. All "
+            "reviewers, not only the 15 in Review activity. The current month "
+            "is partial.",
         ),
-        12,
+        8,
         8,
         panel_id=15,
     )
-    layout.add(pr_authors_and_reviewers(), 24, 8, panel_id=21)
+    layout.add(pr_authors_and_reviewers(), 8, 8, panel_id=21)
     layout.add(reviewer_heatmap(), 24, 13, panel_id=14)
     layout.add(reviewers_table(), 24, 12, panel_id=24)
 
@@ -578,11 +570,10 @@ def concentration_panels(layout):
     """Whether the reviews rest on a few people."""
     monthly = "prs/community_monthly.csv"
     review_rules = (
-        "Each reviewer counts once per PR per month. A code review with just "
-        "a line comment counts. A general PR comment does not. Approvals, change "
-        "requests and later dismissed reviews all count. No approval is required. "
-        "Excludes authors reviewing their own PRs, bots and unknown accounts. "
-        "The current month is partial."
+        "A reviewer counts once per PR per month. Any code review counts: "
+        "approve, request changes or a line comment, even if dismissed "
+        "later. A plain PR comment doesn't. Self-reviews, bots and unknown "
+        "accounts don't count. The current month is partial."
     )
     for panel_id, title, column, color, unit, decimals, description in [
         (
@@ -593,10 +584,8 @@ def concentration_panels(layout):
             "none",
             2,
             (
-                "Three people reviewing the same PR each get one credit. "
-                "Three equal shares across the month give 3 effective reviewers. "
-                "If one person does nearly all reviews, the value approaches 1. "
-                "Inverse HHI = 1 / sum of squared review shares."
+                "How many people really share the reviews. Three people with equal "
+                "shares give 3. One person doing almost everything gives about 1."
             ),
         ),
         (
@@ -607,9 +596,8 @@ def concentration_panels(layout):
             "locale",
             0,
             (
-                "Month-end clang-tidy source lines divided by the month's "
-                "effective reviewer count (inverse HHI). Uses the latest snapshot "
-                "for this month. Excludes tests, comments and blank lines."
+                "clang-tidy source lines at the end of the month, divided by "
+                "effective reviewers. Tests, comments and blank lines don't count."
             ),
         ),
     ]:
@@ -637,12 +625,7 @@ def concentration_panels(layout):
                 "percent",
                 "Share of PRs reviewed only by the three busiest reviewers",
                 VIOLET,
-                (
-                    "Of PRs reviewed in the month, the percentage reviewed "
-                    "exclusively by the three people who reviewed the most "
-                    "distinct PRs that month. A PR with any other reviewer in "
-                    "the month is excluded from the numerator."
-                ),
+                "Share of PRs reviewed that month only by its 3 busiest reviewers.",
             )
         ],
     )
@@ -659,10 +642,10 @@ def concentration_panels(layout):
             },
             bars=True,
             stack=True,
-            description="PRs grouped by merge month. Counts distinct people who "
-            "submitted an APPROVED review by merge time. Repeat approvals count "
-            "once. Excludes comments, changes requested, dismissed reviews, "
-            "bots, unknown logins and the PR author. The current month is partial.",
+            description="Merged PRs by merge month, split by how many people "
+            "approved them before the merge. Dismissed approvals don't count, and "
+            "repeat approvals count once. The author, bots and unknown accounts "
+            "don't count. The current month is partial.",
         ),
         12,
         8,
@@ -680,9 +663,8 @@ def stale_prs_panel():
             "open_non_draft_90d": ("Non-draft PRs > 90 days", ORANGE),
             "unreviewed_non_draft_90d": ("Of those, never reviewed", BLUE),
         },
-        description="Daily count, excluding drafts. Age is measured from "
-        "opening, so these PRs may still be active. Historical points use the "
-        "latest known draft status.",
+        description="Non-draft PRs open longer than 90 days. Age counts from opening, "
+        "so some may still be active. Past days use today's draft status.",
     )
 
 
@@ -700,12 +682,10 @@ def pr_authors_and_reviewers():
         stack=True,
         lines=[REGULAR_REVIEWERS],
         inputs=["pr_authors", "new_pr_authors"],
-        description="Bars: people who opened a clang-tidy PR that month, "
-        "split by whether it was their first one. PR data starts in "
-        "September 2023, so the first months count everyone as new. "
-        "Line: people other than the author who reviewed at least 3 PRs "
-        "opened that month (approve, request changes or review comment); "
-        "one-off reviews are left out.",
+        description="Bars: people who opened a PR that month, first-time or repeat. "
+        "Data starts in September 2023, so early months count everyone as "
+        "first-time. Line: people who reviewed 3+ PRs opened that month, "
+        "not counting their own.",
     )
 
 
@@ -723,10 +703,8 @@ def top_share_panel():
         unit="percent",
         fill=0,
         inputs=[f"top{n}_review_share" for n in TOP_N],
-        description="Share of all (PR, reviewer) pairs for PRs opened that "
-        "month taken by the N busiest reviewers of the month, one line per "
-        "N. Click a legend entry to show only that line, Ctrl/Cmd+click to "
-        "add or remove lines.",
+        description="Share of the month's reviews done by its N busiest reviewers, one "
+        "line per N. A review is one reviewer on one PR opened that month.",
     )
     # Tooltip rows in the same top-to-bottom order as the lines.
     panel["options"]["tooltip"]["sort"] = "desc"
@@ -745,19 +723,25 @@ def dashboard():
     L = Layout()
     L.row("Review queue")
     for title, col, desc in [
-        ("Open PRs", "open", "Including drafts."),
-        ("Open PRs > 30d", "open_older_30d", "Including drafts."),
-        ("Never reviewed", "open_no_review", "Open PRs, including drafts."),
+        ("Open PRs", "open", "Drafts included."),
+        (
+            "Open PRs > 30d",
+            "open_older_30d",
+            "Open longer than 30 days. Drafts included.",
+        ),
+        (
+            "Never reviewed",
+            "open_no_review",
+            "Open PRs with no review yet. Drafts included.",
+        ),
     ]:
-        desc = f"At the end of the time range. {desc}".strip()
         L.add(stat(title, "prs/backlog_daily.csv", "at", col, description=desc), 6, 4)
     L.add(
         count_stat(
             "PRs opened",
             "prs/prs.csv",
             "created",
-            description="PRs opened in the time range, including drafts and "
-            "PRs closed since.",
+            description="PRs opened in the range, drafts and closed PRs included.",
         ),
         6,
         4,
@@ -789,10 +773,8 @@ def dashboard():
             },
             bars=True,
             stack=True,
-            description="The bar height is how many PRs were opened that month. "
-            "The colors split those same PRs by what happened to them as of "
-            "today, whenever it happened. Recent months still have many open "
-            "PRs, so their merged part keeps growing.",
+            description="PRs opened each month. Colors show what happened to them by today."
+            " Recent months still have many open PRs.",
         ),
         24,
         9,
@@ -833,9 +815,8 @@ def dashboard():
             {"pct_no_response_7d": ("% of PRs opened that month", BLUE)},
             unit="percent",
             bars=True,
-            description=f"{FEEDBACK} A PR counts once it is 7 days old, so the "
-            "current month covers only its first days. A month has 30-100 PRs, "
-            "so one PR moves the bar by 1-3 points.",
+            description=f"Share of PRs with no feedback in their first 7 days. {FEEDBACK} "
+            f"The current month only has PRs that are already 7 days old.",
         ),
         8,
         8,
@@ -860,10 +841,10 @@ def dashboard():
             },
             stack=True,
             inputs=["authors", "new_authors"],
-            description="People with at least one commit to clang-tidy code or "
-            "tests that year, bots excluded. First commit authors: their first "
-            "clang-tidy commit was that year. In the SVN era the author is taken from "
-            "'Patch by' lines when present.",
+            description="People with at least one commit to clang-tidy code or tests that "
+            "year. Bots don't count. First commit authors made their first "
+            "clang-tidy commit that year. In the SVN era the author comes from "
+            "'Patch by' lines.",
         ),
         12,
         8,
@@ -884,8 +865,8 @@ def dashboard():
             },
             stack=True,
             inputs=["authors", "one_commit_authors", "authors_ge5_commits"],
-            description="The same people as the chart on the left, split by "
-            "how many commits to clang-tidy code or tests they made that year.",
+            description="Same people as on the left, split by how many commits they made "
+            "that year.",
         ),
         12,
         8,
@@ -905,9 +886,8 @@ def dashboard():
             },
             stack=True,
             inputs=["commits", "via_github_pr", "no_review_link"],
-            description="The bar height is all commits that year. A few commits "
-            "link both a Phabricator review and a GitHub PR; they count as "
-            "GitHub PR.",
+            description="All commits that year, split by where they were reviewed. A commit"
+            " linked to both Phabricator and GitHub counts as GitHub PR.",
         ),
         12,
         8,
@@ -918,7 +898,7 @@ def dashboard():
             "git/loc_yearly.csv",
             "year",
             {"checks": ("Checks", BLUE)},
-            description=f"Registered checks, including aliases. {SNAPSHOT}",
+            description=f"Registered checks, aliases included. {SNAPSHOT}",
         ),
         12,
         8,
@@ -931,9 +911,8 @@ def dashboard():
             {"src_code": ("Source LOC", BLUE), "test_code": ("Test LOC", ORANGE)},
             unit="short",
             stack=True,
-            description="All of clang-tidy: the bar height is sources plus "
-            f"tests. {CLANG_TIDY_PATHS} C/C++ and Python code lines, without "
-            f"blanks and comments. {SNAPSHOT}",
+            description=f"Code lines in sources and tests, C/C++ and Python. Blank lines and"
+            f" comments don't count. {SNAPSHOT} {CLANG_TIDY_PATHS}",
         ),
         12,
         8,
@@ -950,9 +929,9 @@ def dashboard():
             unit="short",
             stack=True,
             inputs=["src_added", "src_deleted", "test_added", "test_deleted"],
-            description=f"{CLANG_TIDY_PATHS} Lines added minus lines deleted in "
-            "C/C++ and Python files that month, from git diffs. Unlike the "
-            "yearly chart this also counts blank and comment lines.",
+            description=f"Lines added minus lines deleted that month in C/C++ and Python "
+            f"files, from git diffs. Unlike the yearly chart, blank lines and "
+            f"comments count. {CLANG_TIDY_PATHS}",
         ),
         12,
         8,
@@ -975,18 +954,15 @@ def dashboard():
                 "unclassified": ("Not classified yet", DARK_GRAY),
             },
             stack=True,
-            description="The same commits as the commit charts above, each "
-            "classified by an AI agent from its message, files and release "
-            "note. Feature: new functionality in a check or in clang-tidy "
-            "itself. False positive fix: a check stops warning on correct "
-            "code; false negative fix: it starts catching code it missed. "
-            "Other bug fix: crashes, broken fix-its, wrong messages, tool "
-            "bugs. Refactoring / NFC: nothing users see, including docs, "
-            "tests, build fixes and LLVM-wide changes that touch clang-tidy. "
-            "Revert: any revert; a reland counts as the change it brings "
-            "back. Other: renamed or removed checks and the rare commit that "
-            "fits nothing else. New commits stay unclassified until the "
-            "next agent run. The definitions are in prompts/classify-batch.md.",
+            description="Each commit is classified by an AI agent from its message, files "
+            "and release note.\n\n- Feature: new functionality in a check or "
+            "the tool.\n- False positive fix: a check stops warning on correct "
+            "code.\n- False negative fix: a check starts catching code it "
+            "missed.\n- Other bug fix: crashes, broken fix-its, wrong "
+            "messages.\n- Refactoring / NFC: nothing users see.\n- Revert: any "
+            "revert.\n- Other: renamed or removed checks.\n\nNew commits stay "
+            "unclassified until the next agent run. Rules: "
+            "prompts/classify-batch.md.",
         ),
         24,
         9,
@@ -995,7 +971,7 @@ def dashboard():
     return {
         "uid": "clang-tidy-metrics",
         "title": "clang-tidy metrics",
-        "description": "Review load, community health, contributors and code size of clang-tidy in llvm/llvm-project.",
+        "description": "Review load, reviewers, contributors and code size of clang-tidy in llvm/llvm-project.",
         "tags": ["clang-tidy", "llvm"],
         "timezone": "utc",
         "editable": False,

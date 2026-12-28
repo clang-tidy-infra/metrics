@@ -1,7 +1,7 @@
 {
   "uid": "clang-tidy-metrics",
   "title": "clang-tidy metrics",
-  "description": "Review load, community health, contributors and code size of clang-tidy in llvm/llvm-project.",
+  "description": "Review load, reviewers, contributors and code size of clang-tidy in llvm/llvm-project.",
   "tags": [
     "clang-tidy",
     "llvm"
@@ -63,7 +63,7 @@
     {
       "type": "stat",
       "title": "Open PRs",
-      "description": "At the end of the time range. Including drafts.",
+      "description": "Drafts included.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -164,7 +164,7 @@
     {
       "type": "stat",
       "title": "Open PRs > 30d",
-      "description": "At the end of the time range. Including drafts.",
+      "description": "Open longer than 30 days. Drafts included.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -265,7 +265,7 @@
     {
       "type": "stat",
       "title": "Never reviewed",
-      "description": "At the end of the time range. Open PRs, including drafts.",
+      "description": "Open PRs with no review yet. Drafts included.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -366,7 +366,7 @@
     {
       "type": "stat",
       "title": "PRs opened",
-      "description": "PRs opened in the time range, including drafts and PRs closed since.",
+      "description": "PRs opened in the range, drafts and closed PRs included.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -766,7 +766,7 @@
           }
         ]
       },
-      "description": "Daily count, excluding drafts. Age is measured from opening, so these PRs may still be active. Historical points use the latest known draft status.",
+      "description": "Non-draft PRs open longer than 90 days. Age counts from opening, so some may still be active. Past days use today's draft status.",
       "id": 19,
       "gridPos": {
         "x": 0,
@@ -948,7 +948,7 @@
           }
         ]
       },
-      "description": "The bar height is how many PRs were opened that month. The colors split those same PRs by what happened to them as of today, whenever it happened. Recent months still have many open PRs, so their merged part keeps growing.",
+      "description": "PRs opened each month. Colors show what happened to them by today. Recent months still have many open PRs.",
       "id": 7,
       "gridPos": {
         "x": 0,
@@ -1126,7 +1126,7 @@
           }
         ]
       },
-      "description": "For PRs opened that month. Feedback is the first review or comment by anyone other than the PR author, bots excluded; it does not have to come from a reviewer with commit access. Log scale: in a typical month p95 is 20-50 times p50 (up to 300), so a linear axis would flatten p50 to the floor.",
+      "description": "For PRs opened that month. Feedback is the first review or comment from anyone but the author, not only maintainers. Bots don't count. Log scale.",
       "id": 8,
       "gridPos": {
         "x": 0,
@@ -1304,7 +1304,7 @@
           }
         ]
       },
-      "description": "For merged PRs opened that month. Log scale: in a typical month p95 is 20-50 times p50 (up to 300), so a linear axis would flatten p50 to the floor.",
+      "description": "For merged PRs opened that month. Log scale.",
       "id": 9,
       "gridPos": {
         "x": 8,
@@ -1444,7 +1444,7 @@
           }
         ]
       },
-      "description": "Feedback is the first review or comment by anyone other than the PR author, bots excluded; it does not have to come from a reviewer with commit access. A PR counts once it is 7 days old, so the current month covers only its first days. A month has 30-100 PRs, so one PR moves the bar by 1-3 points.",
+      "description": "Share of PRs with no feedback in their first 7 days. Feedback is the first review or comment from anyone but the author, not only maintainers. Bots don't count. The current month only has PRs that are already 7 days old.",
       "id": 10,
       "gridPos": {
         "x": 16,
@@ -1571,12 +1571,12 @@
           }
         ]
       },
-      "description": "People who submitted reviews on at least 3 different clang-tidy PRs in the month, regardless of when the PRs were opened. The current month is partial. Bots, unidentified accounts and self-reviews are excluded.",
+      "description": "People who reviewed 3+ PRs that month. Bots, unknown accounts and self-reviews don't count. The current month is partial.",
       "id": 17,
       "gridPos": {
         "x": 0,
         "y": 40,
-        "w": 12,
+        "w": 8,
         "h": 8
       }
     },
@@ -1774,12 +1774,12 @@
           }
         ]
       },
-      "description": "Each reviewer is counted once per month, grouped by the number of distinct PRs they reviewed. Includes all reviewers, not just the 15 in Review activity. The current month is partial.",
+      "description": "Reviewers each month, grouped by how many PRs they reviewed. All reviewers, not only the 15 in Review activity. The current month is partial.",
       "id": 15,
       "gridPos": {
-        "x": 12,
+        "x": 8,
         "y": 40,
-        "w": 12,
+        "w": 8,
         "h": 8
       }
     },
@@ -1998,19 +1998,19 @@
           }
         ]
       },
-      "description": "Bars: people who opened a clang-tidy PR that month, split by whether it was their first one. PR data starts in September 2023, so the first months count everyone as new. Line: people other than the author who reviewed at least 3 PRs opened that month (approve, request changes or review comment); one-off reviews are left out.",
+      "description": "Bars: people who opened a PR that month, first-time or repeat. Data starts in September 2023, so early months count everyone as first-time. Line: people who reviewed 3+ PRs opened that month, not counting their own.",
       "id": 21,
       "gridPos": {
-        "x": 0,
-        "y": 48,
-        "w": 24,
+        "x": 16,
+        "y": 40,
+        "w": 8,
         "h": 8
       }
     },
     {
       "type": "status-history",
       "title": "Review activity",
-      "description": "The 15 busiest reviewers: GitHub logins ranked by the sum of monthly counts in the selected range. Each PR counts once per reviewer per month of review. Gray cells mean no reviews. The current month is partial.",
+      "description": "The 15 busiest reviewers in the range. Each cell is how many PRs they reviewed that month. Gray means none. The current month is partial.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -2206,7 +2206,7 @@
       "id": 14,
       "gridPos": {
         "x": 0,
-        "y": 56,
+        "y": 48,
         "w": 24,
         "h": 13
       }
@@ -2214,7 +2214,7 @@
     {
       "type": "table",
       "title": "Reviewers: PRs reviewed",
-      "description": "A PR counts for a reviewer if they submitted at least one review on it (approve, request changes or review comment). The author and bots are excluded. PRs are counted in the year they were opened.",
+      "description": "PRs each person reviewed: approved, requested changes or left a review comment. Counted by the year the PR was opened. Authors and bots don't count.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -2390,7 +2390,7 @@
       "id": 24,
       "gridPos": {
         "x": 0,
-        "y": 69,
+        "y": 61,
         "w": 24,
         "h": 12
       }
@@ -2403,7 +2403,7 @@
       "id": 35,
       "gridPos": {
         "x": 0,
-        "y": 81,
+        "y": 73,
         "w": 24,
         "h": 1
       }
@@ -2513,11 +2513,11 @@
           }
         ]
       },
-      "description": "Three people reviewing the same PR each get one credit. Three equal shares across the month give 3 effective reviewers. If one person does nearly all reviews, the value approaches 1. Inverse HHI = 1 / sum of squared review shares.\n\nEach reviewer counts once per PR per month. A code review with just a line comment counts. A general PR comment does not. Approvals, change requests and later dismissed reviews all count. No approval is required. Excludes authors reviewing their own PRs, bots and unknown accounts. The current month is partial.",
+      "description": "How many people really share the reviews. Three people with equal shares give 3. One person doing almost everything gives about 1.\n\nA reviewer counts once per PR per month. Any code review counts: approve, request changes or a line comment, even if dismissed later. A plain PR comment doesn't. Self-reviews, bots and unknown accounts don't count. The current month is partial.",
       "id": 33,
       "gridPos": {
         "x": 0,
-        "y": 82,
+        "y": 74,
         "w": 12,
         "h": 8
       }
@@ -2627,11 +2627,11 @@
           }
         ]
       },
-      "description": "Month-end clang-tidy source lines divided by the month's effective reviewer count (inverse HHI). Uses the latest snapshot for this month. Excludes tests, comments and blank lines.\n\nEach reviewer counts once per PR per month. A code review with just a line comment counts. A general PR comment does not. Approvals, change requests and later dismissed reviews all count. No approval is required. Excludes authors reviewing their own PRs, bots and unknown accounts. The current month is partial.",
+      "description": "clang-tidy source lines at the end of the month, divided by effective reviewers. Tests, comments and blank lines don't count.\n\nA reviewer counts once per PR per month. Any code review counts: approve, request changes or a line comment, even if dismissed later. A plain PR comment doesn't. Self-reviews, bots and unknown accounts don't count. The current month is partial.",
       "id": 34,
       "gridPos": {
         "x": 12,
-        "y": 82,
+        "y": 74,
         "w": 12,
         "h": 8
       }
@@ -2741,11 +2741,11 @@
           }
         ]
       },
-      "description": "Of PRs reviewed in the month, the percentage reviewed exclusively by the three people who reviewed the most distinct PRs that month. A PR with any other reviewer in the month is excluded from the numerator. The current month is partial. Bots, unidentified accounts and self-reviews are excluded.",
+      "description": "Share of PRs reviewed that month only by its 3 busiest reviewers. Bots, unknown accounts and self-reviews don't count. The current month is partial.",
       "id": 18,
       "gridPos": {
         "x": 0,
-        "y": 90,
+        "y": 82,
         "w": 12,
         "h": 8
       }
@@ -2944,11 +2944,11 @@
           }
         ]
       },
-      "description": "PRs grouped by merge month. Counts distinct people who submitted an APPROVED review by merge time. Repeat approvals count once. Excludes comments, changes requested, dismissed reviews, bots, unknown logins and the PR author. The current month is partial.",
+      "description": "Merged PRs by merge month, split by how many people approved them before the merge. Dismissed approvals don't count, and repeat approvals count once. The author, bots and unknown accounts don't count. The current month is partial.",
       "id": 16,
       "gridPos": {
         "x": 12,
-        "y": 90,
+        "y": 82,
         "w": 12,
         "h": 8
       }
@@ -3176,11 +3176,11 @@
           }
         ]
       },
-      "description": "Share of all (PR, reviewer) pairs for PRs opened that month taken by the N busiest reviewers of the month, one line per N. Click a legend entry to show only that line, Ctrl/Cmd+click to add or remove lines.",
+      "description": "Share of the month's reviews done by its N busiest reviewers, one line per N. A review is one reviewer on one PR opened that month.",
       "id": 23,
       "gridPos": {
         "x": 0,
-        "y": 98,
+        "y": 90,
         "w": 24,
         "h": 8
       }
@@ -3193,7 +3193,7 @@
       "id": 25,
       "gridPos": {
         "x": 0,
-        "y": 106,
+        "y": 98,
         "w": 24,
         "h": 1
       }
@@ -3336,11 +3336,11 @@
           }
         ]
       },
-      "description": "People with at least one commit to clang-tidy code or tests that year, bots excluded. First commit authors: their first clang-tidy commit was that year. In the SVN era the author is taken from 'Patch by' lines when present.",
+      "description": "People with at least one commit to clang-tidy code or tests that year. Bots don't count. First commit authors made their first clang-tidy commit that year. In the SVN era the author comes from 'Patch by' lines.",
       "id": 26,
       "gridPos": {
         "x": 0,
-        "y": 107,
+        "y": 99,
         "w": 12,
         "h": 8
       }
@@ -3514,11 +3514,11 @@
           }
         ]
       },
-      "description": "The same people as the chart on the left, split by how many commits to clang-tidy code or tests they made that year.",
+      "description": "Same people as on the left, split by how many commits they made that year.",
       "id": 27,
       "gridPos": {
         "x": 12,
-        "y": 107,
+        "y": 99,
         "w": 12,
         "h": 8
       }
@@ -3692,11 +3692,11 @@
           }
         ]
       },
-      "description": "The bar height is all commits that year. A few commits link both a Phabricator review and a GitHub PR; they count as GitHub PR.",
+      "description": "All commits that year, split by where they were reviewed. A commit linked to both Phabricator and GitHub counts as GitHub PR.",
       "id": 28,
       "gridPos": {
         "x": 0,
-        "y": 115,
+        "y": 107,
         "w": 12,
         "h": 8
       }
@@ -3799,11 +3799,11 @@
           }
         ]
       },
-      "description": "Registered checks, including aliases. At the end of each year; the current year shows today's value.",
+      "description": "Registered checks, aliases included. Taken at the end of each year; the current year shows today.",
       "id": 29,
       "gridPos": {
         "x": 12,
-        "y": 115,
+        "y": 107,
         "w": 12,
         "h": 8
       }
@@ -3931,11 +3931,11 @@
           }
         ]
       },
-      "description": "All of clang-tidy: the bar height is sources plus tests. Sources: clang-tools-extra/clang-tidy (checks, core, tools). Tests: clang-tools-extra/test/clang-tidy and unittests/clang-tidy. C/C++ and Python code lines, without blanks and comments. At the end of each year; the current year shows today's value.",
+      "description": "Code lines in sources and tests, C/C++ and Python. Blank lines and comments don't count. Taken at the end of each year; the current year shows today. Sources: clang-tools-extra/clang-tidy. Tests: clang-tools-extra/test/clang-tidy and unittests/clang-tidy.",
       "id": 30,
       "gridPos": {
         "x": 0,
-        "y": 123,
+        "y": 115,
         "w": 12,
         "h": 8
       }
@@ -4090,11 +4090,11 @@
           }
         ]
       },
-      "description": "Sources: clang-tools-extra/clang-tidy (checks, core, tools). Tests: clang-tools-extra/test/clang-tidy and unittests/clang-tidy. Lines added minus lines deleted in C/C++ and Python files that month, from git diffs. Unlike the yearly chart this also counts blank and comment lines.",
+      "description": "Lines added minus lines deleted that month in C/C++ and Python files, from git diffs. Unlike the yearly chart, blank lines and comments count. Sources: clang-tools-extra/clang-tidy. Tests: clang-tools-extra/test/clang-tidy and unittests/clang-tidy.",
       "id": 31,
       "gridPos": {
         "x": 12,
-        "y": 123,
+        "y": 115,
         "w": 12,
         "h": 8
       }
@@ -4397,11 +4397,11 @@
           }
         ]
       },
-      "description": "The same commits as the commit charts above, each classified by an AI agent from its message, files and release note. Feature: new functionality in a check or in clang-tidy itself. False positive fix: a check stops warning on correct code; false negative fix: it starts catching code it missed. Other bug fix: crashes, broken fix-its, wrong messages, tool bugs. Refactoring / NFC: nothing users see, including docs, tests, build fixes and LLVM-wide changes that touch clang-tidy. Revert: any revert; a reland counts as the change it brings back. Other: renamed or removed checks and the rare commit that fits nothing else. New commits stay unclassified until the next agent run. The definitions are in prompts/classify-batch.md.",
+      "description": "Each commit is classified by an AI agent from its message, files and release note.\n\n- Feature: new functionality in a check or the tool.\n- False positive fix: a check stops warning on correct code.\n- False negative fix: a check starts catching code it missed.\n- Other bug fix: crashes, broken fix-its, wrong messages.\n- Refactoring / NFC: nothing users see.\n- Revert: any revert.\n- Other: renamed or removed checks.\n\nNew commits stay unclassified until the next agent run. Rules: prompts/classify-batch.md.",
       "id": 32,
       "gridPos": {
         "x": 0,
-        "y": 131,
+        "y": 123,
         "w": 24,
         "h": 9
       }
