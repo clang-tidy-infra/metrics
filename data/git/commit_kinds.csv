@@ -4834,3 +4834,10 @@ a697c1feaf98,bug,modernize-use-using
 c0c5de384912,nfc,
 96952d0f308c,fp,readability-trailing-comma
 ed8030ee7641,nfc,
+c5c2796569a7,new-check,bugprone-unsafe-format-string
+eb604131055c,nfc,
+5c3badc81704,new-check,bugprone-unchecked-expected-access
+6f3544c470be,nfc,
+dca9c6a74b88,fp,concurrency-mt-unsafe
+96994f9c57e1,feature,readability-redundant-smartptr-get
+16075d45e3ba,feature,bugprone-string-literal-with-embedded-nul
