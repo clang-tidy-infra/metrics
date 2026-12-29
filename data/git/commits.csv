@@ -4841,3 +4841,4 @@ eb604131055c,2026-12-18,harald van dijk,git+github-pr,254227,0,[NFC] Reformat Py
 dca9c6a74b88,2026-12-23,rudransh shekhar,git+github-pr,249248,0,[clang-tidy] Ignore internal-linkage functions in concurrency-mt-unsafe (#249248)
 96994f9c57e1,2026-12-26,maflcko,git+github-pr,252958,0, [clang-tidy] readability-redundant-smartptr-get: Handle type aliases  (#252958)
 16075d45e3ba,2026-12-26,maflcko,git+github-pr,234722,0,[clang-tidy] Also check string_view in bugprone-string-literal-with-embedded-nul (#234722)
+2343f5d88bf9,2026-12-29,sachin kumar,git+github-pr,256916,0,[clang-tidy] Respect HeaderFileExtensions for extensionless files (#256916)
