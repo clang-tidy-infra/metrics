@@ -4,6 +4,7 @@ Needs a clone with full history and the clang-tidy blobs present (see
 scripts/setup_llvm.sh). Writes CSVs into data/git/.
 
 Usage: python3 -m collect.git_metrics
+       python3 -m collect.git_metrics --activity-only  (from commits.csv and prs.csv)
 
 LOC counts only code files (C/C++/ObjC/CUDA sources and headers, Python).
 Docs (clang-tools-extra/docs/clang-tidy, ReleaseNotes.rst), CMake, YAML etc.
@@ -19,7 +20,7 @@ import re
 import subprocess
 import sys
 
-from collect.common import GIT_DATA, LLVM_DIR, RAW_DATA, write_csv
+from collect.common import GIT_DATA, LLVM_DIR, PRS_DATA, RAW_DATA, write_csv
 
 SRC_PATHS = ["clang-tools-extra/clang-tidy/", "clang-tools-extra/clang-tidy-vs/"]
 TEST_PATHS = [
@@ -264,6 +265,46 @@ def era(d):
     return "git+github-pr"
 
 
+def commit_activity(commits, prs, since_year):
+    """Attribute each commit to a GitHub login when the PR history supports it."""
+    logins = {
+        p["number"]: p["author"]
+        for p in prs
+        if p["merged"] and p["author"] not in ("", "ghost")
+    }
+    commits = [
+        c
+        for c in commits
+        if int(c["date"][:4]) >= since_year and not BOT_RE.search(c["author"])
+    ]
+    # Older commits often have no PR. Only reuse a login when all linked
+    # commits under the same normalized Git name point to that one account.
+    by_name = collections.defaultdict(set)
+    for c in commits:
+        if c["pr"] in logins:
+            by_name[c["author"]].add(logins[c["pr"]])
+    aliases = {
+        name: next(iter(names)) for name, names in by_name.items() if len(names) == 1
+    }
+    counts = collections.Counter(
+        (c["date"][:7], logins.get(c["pr"]) or aliases.get(c["author"], c["author"]))
+        for c in commits
+    )
+    return [
+        {"period": month, "date": f"{month}-01", "author": author, "commits": count}
+        for (month, author), count in sorted(counts.items())
+    ]
+
+
+def write_commit_activity(since_year=2016):
+    with (
+        open(f"{GIT_DATA}/commits.csv", newline="") as commits,
+        open(f"{PRS_DATA}/prs.csv", newline="") as prs,
+    ):
+        rows = commit_activity(csv.DictReader(commits), csv.DictReader(prs), since_year)
+    write_csv(f"{GIT_DATA}/commit_activity.csv", rows)
+
+
 def yearly(commits, first_llvm, since_year, by="year"):
     key = (lambda d: f"{d.year}") if by == "year" else (lambda d: f"{d:%Y-%m}")
     first_ct = {}
@@ -459,8 +500,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default=LLVM_DIR)
     ap.add_argument("--since", type=int, default=2016)
+    ap.add_argument(
+        "--activity-only",
+        action="store_true",
+        help="rebuild the heatmap from the saved commits.csv and prs.csv without LLVM",
+    )
     args = ap.parse_args()
     out = GIT_DATA
+    if args.activity_only:
+        write_commit_activity(args.since)
+        return
 
     commits = read_commits(args.repo)
     sys.stderr.write(f"{len(commits)} commits touch clang-tidy code/tests\n")

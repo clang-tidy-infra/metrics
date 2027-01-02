@@ -1,0 +1,67 @@
+container-type: size;
+table.activity {
+  height: calc(100cqh - 48px);
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 2px 3px;
+  border: none;
+  font-size: 12px;
+}
+table.activity th, table.activity td {
+  border: none;
+  font-weight: normal;
+  padding: 0;
+  text-align: center;
+  min-width: 22px;
+}
+table.activity th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 145px;
+  max-width: 145px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: right;
+  padding-right: 10px;
+}
+table.activity thead {
+  position: sticky;
+  top: 0;
+  background: light-dark(#fff, #181b1f);
+  z-index: 2;
+}
+table.activity thead th {
+  vertical-align: bottom;
+  height: 36px;
+  font-size: 11px;
+}
+table.activity td {
+  height: 23px;
+  color: transparent;
+}
+table.activity tr:hover th { font-weight: bold; }
+table.activity td:hover {
+  background: #e8edf5 !important;
+  color: #14191f;
+}
+.scale {
+  position: sticky;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  background: light-dark(#fff, #181b1f);
+  display: flex;
+  white-space: nowrap;
+  gap: 16px;
+  padding: 8px 0 4px;
+  font-size: 12px;
+}
+.scale i {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 2px;
+}

@@ -86,6 +86,7 @@ manually with "Re-fetch all pull requests" checked.
 | `git/yearly.csv`, `git/monthly.csv` | Commits, authors, new authors, review links, churn |
 | `git/llvm_yearly.csv` | Authors and commits of the whole monorepo, for comparison |
 | `git/commits.csv` | One row per commit touching clang-tidy code or tests |
+| `git/commit_activity.csv` | Monthly commit counts per author since 2016 |
 | `git/commit_kinds.csv` | What each commit does (new check, feature, false positive / false negative / other bug fix, refactoring / NFC, revert, other), classified by AI agents |
 | `git/commit_kinds_monthly.csv` | Commits per month by kind |
 | `prs/yearly.csv`, `prs/quarterly.csv`, `prs/monthly.csv` | PR flow, response and merge times, reviewers |
@@ -109,15 +110,28 @@ HTML report (`make report`, then open `report/report.html`).
 
 ## Grafana
 
+Each heatmap has its own controls directly above it on the dashboard.
+Click a preset or enter a positive whole number and press Enter. Both
+limits default to 15 and work independently. Scroll inside a heatmap to see
+all selected people in one list. Month headers stay visible while scrolling.
+Hover over a cell for the exact count. Use the dashboard time picker to
+change the range. In single-panel view, return to the dashboard to change
+the limit.
+
+Docker Compose installs [Business Variable](https://grafana.com/grafana/plugins/volkovlabs-variable-panel/)
+for the controls and [Business Text](https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/)
+for the scrollable heatmaps. Run `make dashboard` after editing
+`grafana/heatmap.html` or `grafana/heatmap.css` to embed them in the dashboard.
+
 ### Community Health
 
 Reviewer activity uses review submission dates in UTC, including reviews
 of older PRs. The current month is partial. Bots, unknown logins and
 self-reviews are excluded.
 
-- **Monthly review activity** ranks the top 15 GitHub logins by the sum of
-  their monthly counts in the selected time range. A reviewer counts once
-  per PR per month even after multiple reviews. Gray means zero reviews.
+- **Review activity** ranks GitHub logins by the sum of their monthly PR
+  counts in the selected time range, breaking ties by login. Each PR counts
+  once per reviewer per month. Gray means zero reviews.
 - **Reviewers by monthly PR count** groups all reviewers by the
   number of distinct PRs they reviewed that month (1–2, 3–9, 10–19, 20+).
 - **Merged PRs by number of approvers** groups PRs by merge month and by
@@ -146,6 +160,29 @@ self-reviews are excluded.
 - **PRs open for over 90 days** excludes drafts and shows age since opening. The chart
   also tracks how many still lack a review. Age alone does not establish
   inactivity. Historical counts use the latest known draft status.
+
+### Contributors and code
+
+**Commit activity** ranks authors by total commits in the selected time range,
+breaking ties by display name. The CSV includes all authors.
+Each cell shows one author's count for a calendar month. Gray means zero.
+Commit dates and bot filtering match the other Git charts.
+
+The heatmap links each commit's PR number to the merged PR author's GitHub
+login. Multiple Git names for the same login share a row. Without a linked
+PR, a Git name inherits a login only if its linked commits all point to one
+account. This is an inference and can conflate namesakes. Otherwise the
+heatmap keeps the normalized Git name. The other charts keep their existing
+Git author counts.
+
+Each commit counts once if it touches any file under `clang-tools-extra/` in
+`clang-tidy/`, `clang-tidy-vs/`, `test/clang-tidy/` or `unittests/clang-tidy/`.
+This includes LLVM-wide changes touching those paths. Changes confined to
+`docs/clang-tidy/` are excluded.
+
+The daily update refreshes the heatmap after collecting PRs. To rebuild its
+CSV offline from `data/git/commits.csv` and `data/prs/prs.csv`, run
+`python3 -m collect.git_metrics --activity-only`.
 
 ### Running Grafana
 

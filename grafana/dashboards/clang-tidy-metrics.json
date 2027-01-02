@@ -40,7 +40,120 @@
     ]
   },
   "templating": {
-    "list": []
+    "list": [
+      {
+        "type": "custom",
+        "name": "reviewers",
+        "label": "Top reviewers",
+        "query": "1,2,5,10,15,25,50,100",
+        "current": {
+          "text": "15",
+          "value": "15"
+        },
+        "options": [
+          {
+            "text": "1",
+            "value": "1",
+            "selected": false
+          },
+          {
+            "text": "2",
+            "value": "2",
+            "selected": false
+          },
+          {
+            "text": "5",
+            "value": "5",
+            "selected": false
+          },
+          {
+            "text": "10",
+            "value": "10",
+            "selected": false
+          },
+          {
+            "text": "15",
+            "value": "15",
+            "selected": true
+          },
+          {
+            "text": "25",
+            "value": "25",
+            "selected": false
+          },
+          {
+            "text": "50",
+            "value": "50",
+            "selected": false
+          },
+          {
+            "text": "100",
+            "value": "100",
+            "selected": false
+          }
+        ],
+        "allowCustomValue": true,
+        "multi": false,
+        "includeAll": false,
+        "hide": 2
+      },
+      {
+        "type": "custom",
+        "name": "commit_authors",
+        "label": "Top commit authors",
+        "query": "1,2,5,10,15,25,50,100",
+        "current": {
+          "text": "15",
+          "value": "15"
+        },
+        "options": [
+          {
+            "text": "1",
+            "value": "1",
+            "selected": false
+          },
+          {
+            "text": "2",
+            "value": "2",
+            "selected": false
+          },
+          {
+            "text": "5",
+            "value": "5",
+            "selected": false
+          },
+          {
+            "text": "10",
+            "value": "10",
+            "selected": false
+          },
+          {
+            "text": "15",
+            "value": "15",
+            "selected": true
+          },
+          {
+            "text": "25",
+            "value": "25",
+            "selected": false
+          },
+          {
+            "text": "50",
+            "value": "50",
+            "selected": false
+          },
+          {
+            "text": "100",
+            "value": "100",
+            "selected": false
+          }
+        ],
+        "allowCustomValue": true,
+        "multi": false,
+        "includeAll": false,
+        "hide": 2
+      }
+    ]
   },
   "annotations": {
     "list": []
@@ -1774,7 +1887,7 @@
           }
         ]
       },
-      "description": "Reviewers each month, grouped by how many PRs they reviewed. All reviewers, not only the 15 in Review activity. The current month is partial.",
+      "description": "Reviewers each month, grouped by how many PRs they reviewed. All reviewers count regardless of the heatmap limit. The current month is partial.",
       "id": 15,
       "gridPos": {
         "x": 8,
@@ -2008,9 +2121,59 @@
       }
     },
     {
-      "type": "status-history",
+      "type": "volkovlabs-variable-panel",
+      "title": "",
+      "transparent": true,
+      "targets": [
+        {
+          "refId": "A",
+          "hide": true
+        }
+      ],
+      "options": {
+        "variable": "reviewers",
+        "displayMode": "minimize",
+        "showLabel": true,
+        "customValue": true,
+        "padding": 17
+      },
+      "id": 37,
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 7,
+        "h": 2
+      }
+    },
+    {
+      "type": "volkovlabs-variable-panel",
+      "title": "",
+      "transparent": true,
+      "targets": [
+        {
+          "refId": "A",
+          "hide": true
+        }
+      ],
+      "options": {
+        "variable": "reviewers",
+        "displayMode": "button",
+        "showLabel": false,
+        "customValue": true,
+        "padding": 15
+      },
+      "id": 38,
+      "gridPos": {
+        "x": 7,
+        "y": 48,
+        "w": 17,
+        "h": 2
+      }
+    },
+    {
+      "type": "marcusolsson-dynamictext-panel",
       "title": "Review activity",
-      "description": "The 15 busiest reviewers in the range. Each cell is how many PRs they reviewed that month. Gray means none. The current month is partial.",
+      "description": "Above the heatmap, choose a preset or type a positive whole number and press Enter. Ranked by the sum of monthly PR counts in the selected range, with ties sorted by login. Each PR counts once per reviewer per month. Gray means zero. The current month is partial.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "metrics-csv"
@@ -2037,6 +2200,11 @@
               "selector": "date",
               "text": "Time",
               "type": "timestamp"
+            },
+            {
+              "selector": "period",
+              "text": "Month",
+              "type": "string"
             },
             {
               "selector": "reviewer",
@@ -2084,7 +2252,7 @@
           "id": "groupingToMatrix",
           "options": {
             "rowField": "Reviewer",
-            "columnField": "Time",
+            "columnField": "Month",
             "valueField": "PRs",
             "emptyValue": "zero"
           }
@@ -2104,6 +2272,17 @@
           "options": {
             "sort": [
               {
+                "field": "Reviewer\\Month",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
                 "field": "Total",
                 "desc": true
               }
@@ -2113,7 +2292,7 @@
         {
           "id": "limit",
           "options": {
-            "limitField": 15
+            "limitField": "${reviewers}"
           }
         },
         {
@@ -2123,42 +2302,22 @@
               "Total": true
             },
             "renameByName": {
-              "Reviewer\\Time": "Reviewer"
+              "Reviewer\\Month": "Reviewer"
             }
-          }
-        },
-        {
-          "id": "transpose",
-          "options": {
-            "firstFieldName": "Time",
-            "emptyValue": "null"
-          }
-        },
-        {
-          "id": "convertFieldType",
-          "options": {
-            "conversions": [
-              {
-                "targetField": "Time",
-                "destinationType": "time",
-                "dateFormat": "x"
-              }
-            ]
           }
         }
       ],
       "options": {
-        "showValue": "never",
-        "rowHeight": 0.88,
-        "colWidth": 0.93,
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+        "renderMode": "allRows",
+        "editor": {
+          "language": "handlebars",
+          "format": "none"
         },
-        "tooltip": {
-          "mode": "single"
-        }
+        "editors": [
+          "styles"
+        ],
+        "content": "<table class=\"activity\">\n<thead>\n<tr>\n  <th scope=\"col\">Reviewer</th>\n  {{#each data.[0]}}\n    {{#unless @first}}\n      <th scope=\"col\" title=\"{{@key}}\">{{#if (or (eq @index 1) (endsWith @key \"-01\"))}}{{lookup (split @key \"-\") 0}}{{/if}}<br>{{lookup (split @key \"-\") 1}}</th>\n    {{/unless}}\n  {{/each}}\n</tr>\n</thead>\n<tbody>\n{{#each data as |row index|}}\n  <tr>\n  {{#each row}}\n    {{#if @first}}\n      <th scope=\"row\" title=\"{{this}}\">{{this}}</th>\n    {{else}}\n      <td style=\"background-color:{{fieldStatusColor @key index}}\" title=\"{{row.Reviewer}} · {{@key}} · PRs: {{this}}\">{{this}}</td>\n    {{/if}}\n  {{/each}}\n  </tr>\n{{/each}}\n</tbody>\n</table>\n<div class=\"scale\">PRs <span><i style=\"background-color:#292e36\"></i>0</span><span><i style=\"background-color:#214a78\"></i>1+</span><span><i style=\"background-color:#2767a3\"></i>3+</span><span><i style=\"background-color:#3987e5\"></i>10+</span><span><i style=\"background-color:#84b9f3\"></i>20+</span><span><i style=\"background-color:#cce3fd\"></i>40+</span></div>\n",
+        "styles": "container-type: size;\ntable.activity {\n  height: calc(100cqh - 48px);\n  width: 100%;\n  border-collapse: separate;\n  border-spacing: 2px 3px;\n  border: none;\n  font-size: 12px;\n}\ntable.activity th, table.activity td {\n  border: none;\n  font-weight: normal;\n  padding: 0;\n  text-align: center;\n  min-width: 22px;\n}\ntable.activity th:first-child {\n  position: sticky;\n  left: 0;\n  z-index: 1;\n  min-width: 145px;\n  max-width: 145px;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n  text-align: right;\n  padding-right: 10px;\n}\ntable.activity thead {\n  position: sticky;\n  top: 0;\n  background: light-dark(#fff, #181b1f);\n  z-index: 2;\n}\ntable.activity thead th {\n  vertical-align: bottom;\n  height: 36px;\n  font-size: 11px;\n}\ntable.activity td {\n  height: 23px;\n  color: transparent;\n}\ntable.activity tr:hover th { font-weight: bold; }\ntable.activity td:hover {\n  background: #e8edf5 !important;\n  color: #14191f;\n}\n.scale {\n  position: sticky;\n  bottom: 0;\n  left: 0;\n  z-index: 1;\n  background: light-dark(#fff, #181b1f);\n  display: flex;\n  white-space: nowrap;\n  gap: 16px;\n  padding: 8px 0 4px;\n  font-size: 12px;\n}\n.scale i {\n  display: inline-block;\n  width: 14px;\n  height: 10px;\n  margin-right: 5px;\n  border-radius: 2px;\n}\n"
       },
       "fieldConfig": {
         "defaults": {
@@ -2194,21 +2353,16 @@
               }
             ]
           },
-          "custom": {
-            "fillOpacity": 100,
-            "lineWidth": 0
-          },
-          "decimals": 0,
-          "noValue": ""
+          "decimals": 0
         },
         "overrides": []
       },
       "id": 14,
       "gridPos": {
         "x": 0,
-        "y": 48,
+        "y": 50,
         "w": 24,
-        "h": 13
+        "h": 20
       }
     },
     {
@@ -2390,7 +2544,7 @@
       "id": 24,
       "gridPos": {
         "x": 0,
-        "y": 61,
+        "y": 70,
         "w": 24,
         "h": 12
       }
@@ -2403,7 +2557,7 @@
       "id": 35,
       "gridPos": {
         "x": 0,
-        "y": 73,
+        "y": 82,
         "w": 24,
         "h": 1
       }
@@ -2517,7 +2671,7 @@
       "id": 33,
       "gridPos": {
         "x": 0,
-        "y": 74,
+        "y": 83,
         "w": 12,
         "h": 8
       }
@@ -2631,7 +2785,7 @@
       "id": 34,
       "gridPos": {
         "x": 12,
-        "y": 74,
+        "y": 83,
         "w": 12,
         "h": 8
       }
@@ -2745,7 +2899,7 @@
       "id": 18,
       "gridPos": {
         "x": 0,
-        "y": 82,
+        "y": 91,
         "w": 12,
         "h": 8
       }
@@ -2948,7 +3102,7 @@
       "id": 16,
       "gridPos": {
         "x": 12,
-        "y": 82,
+        "y": 91,
         "w": 12,
         "h": 8
       }
@@ -3180,7 +3334,7 @@
       "id": 23,
       "gridPos": {
         "x": 0,
-        "y": 90,
+        "y": 99,
         "w": 24,
         "h": 8
       }
@@ -3193,7 +3347,7 @@
       "id": 25,
       "gridPos": {
         "x": 0,
-        "y": 98,
+        "y": 107,
         "w": 24,
         "h": 1
       }
@@ -3340,7 +3494,7 @@
       "id": 26,
       "gridPos": {
         "x": 0,
-        "y": 99,
+        "y": 108,
         "w": 12,
         "h": 8
       }
@@ -3518,9 +3672,254 @@
       "id": 27,
       "gridPos": {
         "x": 12,
-        "y": 99,
+        "y": 108,
         "w": 12,
         "h": 8
+      }
+    },
+    {
+      "type": "volkovlabs-variable-panel",
+      "title": "",
+      "transparent": true,
+      "targets": [
+        {
+          "refId": "A",
+          "hide": true
+        }
+      ],
+      "options": {
+        "variable": "commit_authors",
+        "displayMode": "minimize",
+        "showLabel": true,
+        "customValue": true,
+        "padding": 17
+      },
+      "id": 39,
+      "gridPos": {
+        "x": 0,
+        "y": 116,
+        "w": 7,
+        "h": 2
+      }
+    },
+    {
+      "type": "volkovlabs-variable-panel",
+      "title": "",
+      "transparent": true,
+      "targets": [
+        {
+          "refId": "A",
+          "hide": true
+        }
+      ],
+      "options": {
+        "variable": "commit_authors",
+        "displayMode": "button",
+        "showLabel": false,
+        "customValue": true,
+        "padding": 15
+      },
+      "id": 40,
+      "gridPos": {
+        "x": 7,
+        "y": 116,
+        "w": 17,
+        "h": 2
+      }
+    },
+    {
+      "type": "marcusolsson-dynamictext-panel",
+      "title": "Commit activity",
+      "description": "Above the heatmap, choose a preset or type a positive whole number and press Enter. Ranked by total commits in the selected range. Ties are sorted by author name. Each cell shows one month. Each row uses the merged PR author's GitHub login. For unlinked commits we reuse a unique login for that Git name when available, otherwise we show the Git name. Each commit touching clang-tidy sources, tests or clang-tidy-vs counts once. Bots are excluded. Gray means zero. The current month is partial.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "metrics-csv"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "metrics-csv"
+          },
+          "type": "csv",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "git/commit_activity.csv",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "period",
+              "text": "Month",
+              "type": "string"
+            },
+            {
+              "selector": "author",
+              "text": "Author",
+              "type": "string"
+            },
+            {
+              "selector": "commits",
+              "text": "Commits",
+              "type": "number"
+            }
+          ],
+          "filters": []
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "greaterOrEqual",
+                  "options": {
+                    "value": "${__from}"
+                  }
+                }
+              },
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "lowerOrEqual",
+                  "options": {
+                    "value": "${__to}"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "rowField": "Author",
+            "columnField": "Month",
+            "valueField": "Commits",
+            "emptyValue": "zero"
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "reduceRow",
+            "reduce": {
+              "reducer": "sum"
+            },
+            "alias": "Total"
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Author\\Month",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Total",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": "${commit_authors}"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Total": true
+            },
+            "renameByName": {
+              "Author\\Month": "Author"
+            }
+          }
+        }
+      ],
+      "options": {
+        "renderMode": "allRows",
+        "editor": {
+          "language": "handlebars",
+          "format": "none"
+        },
+        "editors": [
+          "styles"
+        ],
+        "content": "<table class=\"activity\">\n<thead>\n<tr>\n  <th scope=\"col\">Author</th>\n  {{#each data.[0]}}\n    {{#unless @first}}\n      <th scope=\"col\" title=\"{{@key}}\">{{#if (or (eq @index 1) (endsWith @key \"-01\"))}}{{lookup (split @key \"-\") 0}}{{/if}}<br>{{lookup (split @key \"-\") 1}}</th>\n    {{/unless}}\n  {{/each}}\n</tr>\n</thead>\n<tbody>\n{{#each data as |row index|}}\n  <tr>\n  {{#each row}}\n    {{#if @first}}\n      <th scope=\"row\" title=\"{{this}}\">{{this}}</th>\n    {{else}}\n      <td style=\"background-color:{{fieldStatusColor @key index}}\" title=\"{{row.Author}} · {{@key}} · Commits: {{this}}\">{{this}}</td>\n    {{/if}}\n  {{/each}}\n  </tr>\n{{/each}}\n</tbody>\n</table>\n<div class=\"scale\">Commits <span><i style=\"background-color:#292e36\"></i>0</span><span><i style=\"background-color:#214a78\"></i>1+</span><span><i style=\"background-color:#2767a3\"></i>2+</span><span><i style=\"background-color:#3987e5\"></i>5+</span><span><i style=\"background-color:#84b9f3\"></i>10+</span><span><i style=\"background-color:#cce3fd\"></i>20+</span></div>\n",
+        "styles": "container-type: size;\ntable.activity {\n  height: calc(100cqh - 48px);\n  width: 100%;\n  border-collapse: separate;\n  border-spacing: 2px 3px;\n  border: none;\n  font-size: 12px;\n}\ntable.activity th, table.activity td {\n  border: none;\n  font-weight: normal;\n  padding: 0;\n  text-align: center;\n  min-width: 22px;\n}\ntable.activity th:first-child {\n  position: sticky;\n  left: 0;\n  z-index: 1;\n  min-width: 145px;\n  max-width: 145px;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n  text-align: right;\n  padding-right: 10px;\n}\ntable.activity thead {\n  position: sticky;\n  top: 0;\n  background: light-dark(#fff, #181b1f);\n  z-index: 2;\n}\ntable.activity thead th {\n  vertical-align: bottom;\n  height: 36px;\n  font-size: 11px;\n}\ntable.activity td {\n  height: 23px;\n  color: transparent;\n}\ntable.activity tr:hover th { font-weight: bold; }\ntable.activity td:hover {\n  background: #e8edf5 !important;\n  color: #14191f;\n}\n.scale {\n  position: sticky;\n  bottom: 0;\n  left: 0;\n  z-index: 1;\n  background: light-dark(#fff, #181b1f);\n  display: flex;\n  white-space: nowrap;\n  gap: 16px;\n  padding: 8px 0 4px;\n  font-size: 12px;\n}\n.scale i {\n  display: inline-block;\n  width: 14px;\n  height: 10px;\n  margin-right: 5px;\n  border-radius: 2px;\n}\n"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#292e36",
+                "value": null
+              },
+              {
+                "color": "#214a78",
+                "value": 1
+              },
+              {
+                "color": "#2767a3",
+                "value": 2
+              },
+              {
+                "color": "#3987e5",
+                "value": 5
+              },
+              {
+                "color": "#84b9f3",
+                "value": 10
+              },
+              {
+                "color": "#cce3fd",
+                "value": 20
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 36,
+      "gridPos": {
+        "x": 0,
+        "y": 118,
+        "w": 24,
+        "h": 20
       }
     },
     {
@@ -3696,7 +4095,7 @@
       "id": 28,
       "gridPos": {
         "x": 0,
-        "y": 107,
+        "y": 138,
         "w": 12,
         "h": 8
       }
@@ -3803,7 +4202,7 @@
       "id": 29,
       "gridPos": {
         "x": 12,
-        "y": 107,
+        "y": 138,
         "w": 12,
         "h": 8
       }
@@ -3935,7 +4334,7 @@
       "id": 30,
       "gridPos": {
         "x": 0,
-        "y": 115,
+        "y": 146,
         "w": 12,
         "h": 8
       }
@@ -4094,7 +4493,7 @@
       "id": 31,
       "gridPos": {
         "x": 12,
-        "y": 115,
+        "y": 146,
         "w": 12,
         "h": 8
       }
@@ -4401,7 +4800,7 @@
       "id": 32,
       "gridPos": {
         "x": 0,
-        "y": 123,
+        "y": 154,
         "w": 24,
         "h": 9
       }

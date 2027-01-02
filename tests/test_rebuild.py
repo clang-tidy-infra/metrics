@@ -17,10 +17,14 @@ class RebuildTest(unittest.TestCase):
                 "Makefile",
                 "collect/__init__.py",
                 "collect/common.py",
+                "collect/git_metrics.py",
                 "collect/pr_metrics.py",
                 "data/cache/prs.jsonl",
                 "data/cache/prs.jsonl.asof",
                 "data/git/loc_monthly.csv",
+                "data/git/commits.csv",
+                "grafana/heatmap.css",
+                "grafana/heatmap.html",
                 "grafana/make_dashboard.py",
             ):
                 (work / name).parent.mkdir(parents=True, exist_ok=True)
@@ -37,14 +41,20 @@ class RebuildTest(unittest.TestCase):
                 )
                 return {
                     path.relative_to(work): path.read_bytes()
-                    for pattern in ("data/prs/*.csv", "grafana/dashboards/*.json")
+                    for pattern in (
+                        "data/prs/*.csv",
+                        "data/git/commit_activity.csv",
+                        "grafana/dashboards/*.json",
+                    )
                     for path in work.glob(pattern)
                 }
 
             first = build("123", "Pacific/Honolulu")
             self.assertIn(Path("data/prs/reviewer_activity.csv"), first)
+            self.assertIn(Path("data/git/commit_activity.csv"), first)
             self.assertIn(Path("grafana/dashboards/clang-tidy-metrics.json"), first)
             shutil.rmtree(work / "data/prs")
+            (work / "data/git/commit_activity.csv").unlink()
             shutil.rmtree(work / "grafana/dashboards")
             second = build("7441", "Asia/Tokyo")
             self.assertEqual(first.keys(), second.keys())

@@ -26,6 +26,7 @@ import statistics
 from pathlib import Path
 
 from collect.common import CACHE_DATA, GIT_DATA, PRS_DATA, write_csv
+from collect.git_metrics import write_commit_activity
 
 BOTS = {
     "llvmbot",
@@ -402,6 +403,8 @@ def main():
     write_csv(f"{out}/backlog_monthly.csv", backlog(prs, now))
     write_csv(f"{out}/backlog_daily.csv", backlog(prs, now, daily=True))
     write_csv(f"{out}/prs.csv", pr_table(prs))
+    # Both the Git and PR snapshots are now up to date for this run.
+    write_commit_activity()
     write_csv(f"{out}/reviewers.csv", reviewer_table(prs))
 
     open_now = [p for p in prs if p["state"] == "OPEN" and not p["isDraft"]]

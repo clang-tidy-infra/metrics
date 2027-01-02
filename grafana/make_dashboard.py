@@ -10,6 +10,7 @@ either a CSV column or an Infinity computed-column expression over CSV columns
 import json
 import os
 import re
+from pathlib import Path
 
 DS = {"type": "yesoreyeram-infinity-datasource", "uid": "metrics-csv"}
 BLUE, ORANGE, AQUA, YELLOW = "#3987e5", "#d95926", "#199e70", "#c98500"
@@ -410,29 +411,48 @@ CLANG_TIDY_PATHS = (
 )
 
 
-def reviewer_heatmap():
+def activity_heatmap(
+    title,
+    description,
+    csv,
+    person,
+    column,
+    label,
+    thresholds,
+    *,
+    limit,
+):
     # Rank after the time filter so zooming in also changes the selected people.
     cols = [
         ("date", "Time", "timestamp"),
-        ("reviewer", "Reviewer", "string"),
-        ("reviewed", "PRs", "number"),
+        ("period", "Month", "string"),
+        (person.lower(), person, "string"),
+        (column, label, "number"),
     ]
+    colors = ("#292e36", "#214a78", "#2767a3", "#3987e5", "#84b9f3", "#cce3fd")
+    steps = [
+        {"color": color, "value": value}
+        for color, value in zip(colors, (None, *thresholds))
+    ]
+    scale = "".join(
+        f'<span><i style="background-color:{color}"></i>{caption}</span>'
+        for color, caption in zip(colors, ["0", *(f"{v}+" for v in thresholds)])
+    )
+    template = Path(__file__).with_name("heatmap.html").read_text()
     return {
-        "type": "status-history",
-        "title": "Review activity",
-        "description": "The 15 busiest reviewers in the range. Each cell is how many PRs "
-        "they reviewed that month. Gray means none. The current month is "
-        "partial.",
+        "type": "marcusolsson-dynamictext-panel",
+        "title": title,
+        "description": description,
         "datasource": DS,
-        "targets": [query("prs/reviewer_activity.csv", cols)],
+        "targets": [query(csv, cols)],
         "transformations": [
             in_time_range(),
             {
                 "id": "groupingToMatrix",
                 "options": {
-                    "rowField": "Reviewer",
-                    "columnField": "Time",
-                    "valueField": "PRs",
+                    "rowField": person,
+                    "columnField": "Month",
+                    "valueField": label,
                     "emptyValue": "zero",
                 },
             },
@@ -444,60 +464,118 @@ def reviewer_heatmap():
                     "alias": "Total",
                 },
             },
+            # The stable sort by total preserves alphabetical order for ties.
+            {
+                "id": "sortBy",
+                "options": {"sort": [{"field": f"{person}\\Month", "desc": False}]},
+            },
             {"id": "sortBy", "options": {"sort": [{"field": "Total", "desc": True}]}},
-            {"id": "limit", "options": {"limitField": 15}},
+            {"id": "limit", "options": {"limitField": limit}},
             {
                 "id": "organize",
                 "options": {
                     "excludeByName": {"Total": True},
-                    "renameByName": {"Reviewer\\Time": "Reviewer"},
-                },
-            },
-            {
-                "id": "transpose",
-                "options": {"firstFieldName": "Time", "emptyValue": "null"},
-            },
-            {
-                "id": "convertFieldType",
-                "options": {
-                    "conversions": [
-                        {
-                            "targetField": "Time",
-                            "destinationType": "time",
-                            "dateFormat": "x",
-                        }
-                    ],
+                    "renameByName": {f"{person}\\Month": person},
                 },
             },
         ],
         "options": {
-            "showValue": "never",
-            "rowHeight": 0.88,
-            "colWidth": 0.93,
-            "legend": legend(),
-            "tooltip": {"mode": "single"},
+            "renderMode": "allRows",
+            "editor": {"language": "handlebars", "format": "none"},
+            "editors": ["styles"],
+            "content": template.replace("PERSON", person)
+            .replace("LABEL", label)
+            .replace("LEGEND", scale),
+            "styles": Path(__file__).with_name("heatmap.css").read_text(),
         },
         "fieldConfig": {
             "defaults": {
                 "color": {"mode": "thresholds"},
-                "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                        {"color": "#292e36", "value": None},
-                        {"color": "#214a78", "value": 1},
-                        {"color": "#2767a3", "value": 3},
-                        {"color": "#3987e5", "value": 10},
-                        {"color": "#84b9f3", "value": 20},
-                        {"color": "#cce3fd", "value": 40},
-                    ],
-                },
-                "custom": {"fillOpacity": 100, "lineWidth": 0},
+                "thresholds": {"mode": "absolute", "steps": steps},
                 "decimals": 0,
-                "noValue": "",
             },
             "overrides": [],
         },
     }
+
+
+def reviewer_heatmap():
+    return activity_heatmap(
+        "Review activity",
+        "Above the heatmap, choose a preset or type a positive whole number "
+        "and press Enter. Ranked by the sum of monthly PR counts in the "
+        "selected range, with ties sorted by login. Each PR counts once per "
+        "reviewer per month. Gray means zero. The current month is partial.",
+        "prs/reviewer_activity.csv",
+        "Reviewer",
+        "reviewed",
+        "PRs",
+        (1, 3, 10, 20, 40),
+        limit="${reviewers}",
+    )
+
+
+def heatmap_limit(name, label):
+    # Enter picks the first matching preset. Put 1 and 2 before 10 and 25.
+    sizes = ["1", "2", "5", "10", "15", "25", "50", "100"]
+    default = "15"
+    return {
+        "type": "custom",
+        "name": name,
+        "label": label,
+        "query": ",".join(sizes),
+        "current": {"text": default, "value": default},
+        "options": [{"text": n, "value": n, "selected": n == default} for n in sizes],
+        "allowCustomValue": True,
+        "multi": False,
+        "includeAll": False,
+        "hide": 2,
+    }
+
+
+def heatmap_controls(layout, variable, first_id):
+    """Keep the editable count and quick picks next to their heatmap."""
+    for offset, (mode, width) in enumerate([("minimize", 7), ("button", 17)]):
+        layout.add(
+            {
+                "type": "volkovlabs-variable-panel",
+                "title": "",
+                "transparent": True,
+                # With no targets Grafana inserts a default Infinity query.
+                "targets": [{"refId": "A", "hide": True}],
+                "options": {
+                    "variable": variable,
+                    "displayMode": mode,
+                    "showLabel": mode == "minimize",
+                    "customValue": True,
+                    "padding": 17 if mode == "minimize" else 15,
+                },
+            },
+            width,
+            2,
+            panel_id=first_id + offset,
+        )
+
+
+def commit_heatmap():
+    return activity_heatmap(
+        "Commit activity",
+        "Above the heatmap, choose a preset or type a positive whole "
+        "number and press Enter. Ranked by "
+        "total commits in the selected range. Ties are "
+        "sorted by author name. Each cell shows one month. Each row uses the "
+        "merged PR author's GitHub login. For unlinked commits we reuse a "
+        "unique login for that Git name when available, otherwise we show "
+        "the Git name. Each commit touching clang-tidy sources, tests or "
+        "clang-tidy-vs counts once. Bots are excluded. "
+        "Gray means zero. The current month is partial.",
+        "git/commit_activity.csv",
+        "Author",
+        "commits",
+        "Commits",
+        (1, 2, 5, 10, 20),
+        limit="${commit_authors}",
+    )
 
 
 def line_metrics(layout, monthly, metrics, w=12):
@@ -554,7 +632,7 @@ def reviewer_panels(layout):
             bars=True,
             stack=True,
             description="Reviewers each month, grouped by how many PRs they reviewed. All "
-            "reviewers, not only the 15 in Review activity. The current month "
+            "reviewers count regardless of the heatmap limit. The current month "
             "is partial.",
         ),
         8,
@@ -562,7 +640,8 @@ def reviewer_panels(layout):
         panel_id=15,
     )
     layout.add(pr_authors_and_reviewers(), 8, 8, panel_id=21)
-    layout.add(reviewer_heatmap(), 24, 13, panel_id=14)
+    heatmap_controls(layout, "reviewers", 37)
+    layout.add(reviewer_heatmap(), 24, 20, panel_id=14)
     layout.add(reviewers_table(), 24, 12, panel_id=24)
 
 
@@ -827,9 +906,9 @@ def dashboard():
     L.row("Review concentration", panel_id=35)
     concentration_panels(L)
 
-    # Yearly git history from 2016 on: these charts ignore the time range, which
-    # would otherwise cut them to the PR era.
     L.row("Contributors and code")
+    # Yearly git charts show the full history from 2016. The monthly heatmap
+    # follows the time picker, like Review activity.
     L.add(
         barchart(
             "Commit authors",
@@ -871,6 +950,8 @@ def dashboard():
         12,
         8,
     )
+    heatmap_controls(L, "commit_authors", 39)
+    L.add(commit_heatmap(), 24, 20, panel_id=36)
     L.add(
         barchart(
             "Commits to code and tests",
@@ -980,7 +1061,12 @@ def dashboard():
         "refresh": "",
         "time": {"from": PR_DATA_START, "to": "now"},
         "timepicker": {"quick_ranges": QUICK_RANGES},
-        "templating": {"list": []},
+        "templating": {
+            "list": [
+                heatmap_limit("reviewers", "Top reviewers"),
+                heatmap_limit("commit_authors", "Top commit authors"),
+            ]
+        },
         "annotations": {"list": []},
         "links": [],
         "panels": L.panels,

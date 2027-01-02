@@ -1,0 +1,26 @@
+<table class="activity">
+<thead>
+<tr>
+  <th scope="col">PERSON</th>
+  {{#each data.[0]}}
+    {{#unless @first}}
+      <th scope="col" title="{{@key}}">{{#if (or (eq @index 1) (endsWith @key "-01"))}}{{lookup (split @key "-") 0}}{{/if}}<br>{{lookup (split @key "-") 1}}</th>
+    {{/unless}}
+  {{/each}}
+</tr>
+</thead>
+<tbody>
+{{#each data as |row index|}}
+  <tr>
+  {{#each row}}
+    {{#if @first}}
+      <th scope="row" title="{{this}}">{{this}}</th>
+    {{else}}
+      <td style="background-color:{{fieldStatusColor @key index}}" title="{{row.PERSON}} · {{@key}} · LABEL: {{this}}">{{this}}</td>
+    {{/if}}
+  {{/each}}
+  </tr>
+{{/each}}
+</tbody>
+</table>
+<div class="scale">LABEL LEGEND</div>
